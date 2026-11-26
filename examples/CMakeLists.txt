@@ -1,0 +1,3 @@
+add_executable(CyTransportLoopbackDemo loopback_demo.cpp)
+target_link_libraries(CyTransportLoopbackDemo PRIVATE CyTransport::Loopback)
+cytransport_set_warnings(CyTransportLoopbackDemo)

@@ -1,0 +1,157 @@
+cmake_minimum_required(VERSION 3.24...3.31)
+
+# The version lives in one place, include/CyTransport/Version.hpp.
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/include/CyTransport/Version.hpp" _cytransport_version_lines
+     REGEX "^#define CYTRANSPORT_VERSION_(MAJOR|MINOR|PATCH) +[0-9]+")
+foreach(_part MAJOR MINOR PATCH)
+    if(NOT "${_cytransport_version_lines}" MATCHES "CYTRANSPORT_VERSION_${_part} +([0-9]+)")
+        message(FATAL_ERROR "CYTRANSPORT_VERSION_${_part} not found in include/CyTransport/Version.hpp")
+    endif()
+    set(_cytransport_version_${_part} "${CMAKE_MATCH_1}")
+endforeach()
+
+project(CyTransport
+    VERSION "${_cytransport_version_MAJOR}.${_cytransport_version_MINOR}.${_cytransport_version_PATCH}"
+    DESCRIPTION "Abstract transport contract between the CyLink libraries and their network backends"
+    LANGUAGES CXX)
+
+# CyTransport does not use C++20 modules. Without this, CMake 3.28+ scans every C++20 source and
+# needs clang-scan-deps, which some toolchains ship separately.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+# ---------------------------------------------------------------------------------------------------
+# Options
+# ---------------------------------------------------------------------------------------------------
+option(CYTRANSPORT_BUILD_LOOPBACK "Build the in-memory backend CyTransport::Loopback" ON)
+option(CYTRANSPORT_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(CYTRANSPORT_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(CYTRANSPORT_INSTALL "Generate the install and find_package(CyTransport) rules" ${PROJECT_IS_TOP_LEVEL})
+option(CYTRANSPORT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+include(GNUInstallDirs)
+include(cmake/CyTransportWarnings.cmake)
+
+if(PROJECT_IS_TOP_LEVEL)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    # Executables and shared libraries side by side, so Windows finds the DLLs without PATH changes.
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
+
+# ---------------------------------------------------------------------------------------------------
+# CyTransport::CyTransport, the header-only contract. Standard library only.
+# ---------------------------------------------------------------------------------------------------
+add_library(CyTransport INTERFACE)
+add_library(CyTransport::CyTransport ALIAS CyTransport)
+target_compile_features(CyTransport INTERFACE cxx_std_20)
+target_sources(CyTransport INTERFACE
+    FILE_SET HEADERS
+    BASE_DIRS include
+    FILES
+        include/CyTransport/Bytes.hpp
+        include/CyTransport/CyTransport.hpp
+        include/CyTransport/IPeerSession.hpp
+        include/CyTransport/IStream.hpp
+        include/CyTransport/ITransportBackend.hpp
+        include/CyTransport/Result.hpp
+        include/CyTransport/Types.hpp
+        include/CyTransport/Version.hpp)
+
+# ---------------------------------------------------------------------------------------------------
+# CyTransport::Loopback, the in-memory backend. Static unless BUILD_SHARED_LIBS is ON.
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_BUILD_LOOPBACK)
+    find_package(Threads REQUIRED)
+
+    add_library(CyTransportLoopback
+        src/loopback/BackendCore.cpp
+        src/loopback/BackendCore.hpp
+        src/loopback/DispatchQueue.cpp
+        src/loopback/DispatchQueue.hpp
+        src/loopback/LoopbackBackend.cpp
+        src/loopback/LoopbackSession.cpp
+        src/loopback/LoopbackSession.hpp
+        src/loopback/LoopbackStream.cpp
+        src/loopback/LoopbackStream.hpp)
+    add_library(CyTransport::Loopback ALIAS CyTransportLoopback)
+    target_sources(CyTransportLoopback PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS include
+        FILES
+            include/CyTransport/Loopback/Export.hpp
+            include/CyTransport/Loopback/LoopbackBackend.hpp)
+    target_link_libraries(CyTransportLoopback
+        PUBLIC CyTransport::CyTransport
+        PRIVATE Threads::Threads)
+    set_target_properties(CyTransportLoopback PROPERTIES
+        EXPORT_NAME Loopback
+        VERSION "${PROJECT_VERSION}"
+        SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+        CXX_EXTENSIONS OFF
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        POSITION_INDEPENDENT_CODE ON)
+    get_target_property(_cytransport_loopback_type CyTransportLoopback TYPE)
+    if(_cytransport_loopback_type STREQUAL "SHARED_LIBRARY")
+        target_compile_definitions(CyTransportLoopback
+            PUBLIC CYTRANSPORT_LOOPBACK_SHARED
+            PRIVATE CYTRANSPORT_LOOPBACK_BUILDING)
+    endif()
+    cytransport_set_warnings(CyTransportLoopback)
+endif()
+
+# ---------------------------------------------------------------------------------------------------
+# Tests and examples
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+if(CYTRANSPORT_BUILD_EXAMPLES AND CYTRANSPORT_BUILD_LOOPBACK)
+    add_subdirectory(examples)
+endif()
+
+# ---------------------------------------------------------------------------------------------------
+# Install and package: find_package(CyTransport CONFIG REQUIRED [COMPONENTS Loopback])
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_INSTALL)
+    include(CMakePackageConfigHelpers)
+    set(_cytransport_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/CyTransport")
+
+    install(TARGETS CyTransport
+        EXPORT CyTransportTargets
+        FILE_SET HEADERS DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(EXPORT CyTransportTargets
+        NAMESPACE CyTransport::
+        DESTINATION "${_cytransport_cmake_dir}")
+
+    # The Loopback targets are exported separately: the package stays usable, and
+    # architecture-independent, when the backend is not built.
+    if(CYTRANSPORT_BUILD_LOOPBACK)
+        install(TARGETS CyTransportLoopback
+            EXPORT CyTransportLoopbackTargets
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            FILE_SET HEADERS DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+        install(EXPORT CyTransportLoopbackTargets
+            NAMESPACE CyTransport::
+            DESTINATION "${_cytransport_cmake_dir}")
+        set(_cytransport_arch_independent "")
+    else()
+        set(_cytransport_arch_independent ARCH_INDEPENDENT)
+    endif()
+
+    configure_package_config_file(cmake/CyTransportConfig.cmake.in
+        "${CMAKE_CURRENT_BINARY_DIR}/CyTransportConfig.cmake"
+        INSTALL_DESTINATION "${_cytransport_cmake_dir}")
+    # 0.x: a minor version may break the contract, so only the same minor is compatible.
+    write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/CyTransportConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}"
+        COMPATIBILITY SameMinorVersion
+        ${_cytransport_arch_independent})
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/CyTransportConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/CyTransportConfigVersion.cmake"
+        DESTINATION "${_cytransport_cmake_dir}")
+endif()

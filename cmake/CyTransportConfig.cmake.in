@@ -1,0 +1,16 @@
+@PACKAGE_INIT@
+
+# CyTransport::CyTransport, the header-only contract. Always available.
+include("${CMAKE_CURRENT_LIST_DIR}/CyTransportTargets.cmake")
+
+# CyTransport::Loopback, the in-memory backend. Present when the package was built with
+# CYTRANSPORT_BUILD_LOOPBACK=ON; request it with COMPONENTS Loopback to make it mandatory.
+set(CyTransport_Loopback_FOUND FALSE)
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/CyTransportLoopbackTargets.cmake")
+    include(CMakeFindDependencyMacro)
+    find_dependency(Threads)
+    include("${CMAKE_CURRENT_LIST_DIR}/CyTransportLoopbackTargets.cmake")
+    set(CyTransport_Loopback_FOUND TRUE)
+endif()
+
+check_required_components(CyTransport)
