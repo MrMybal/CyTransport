@@ -23,6 +23,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # Options
 # ---------------------------------------------------------------------------------------------------
 option(CYTRANSPORT_BUILD_LOOPBACK "Build the in-memory backend CyTransport::Loopback" ON)
+option(CYTRANSPORT_BUILD_TLS "Build the TLS 1.3 over TCP backend CyTransport::Tls (requires OpenSSL 3)" OFF)
 option(CYTRANSPORT_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(CYTRANSPORT_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(CYTRANSPORT_INSTALL "Generate the install and find_package(CyTransport) rules" ${PROJECT_IS_TOP_LEVEL})
@@ -65,7 +66,7 @@ if(CYTRANSPORT_BUILD_LOOPBACK)
     add_library(CyTransportLoopback
         src/loopback/BackendCore.cpp
         src/loopback/BackendCore.hpp
-        src/loopback/DispatchQueue.cpp
+        src/common/DispatchQueue.hpp
         src/loopback/DispatchQueue.hpp
         src/loopback/LoopbackBackend.cpp
         src/loopback/LoopbackSession.cpp
@@ -100,6 +101,61 @@ if(CYTRANSPORT_BUILD_LOOPBACK)
 endif()
 
 # ---------------------------------------------------------------------------------------------------
+# CyTransport::Tls, TLS 1.3 over TCP on OpenSSL 3. Off by default: it is the only part of
+# CyTransport with an external dependency. Configuration never downloads anything: OpenSSL must be
+# installed (OPENSSL_ROOT_DIR, CMAKE_PREFIX_PATH or a vcpkg toolchain).
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_BUILD_TLS)
+    find_package(Threads REQUIRED)
+    find_package(OpenSSL 3.0 REQUIRED)
+
+    add_library(CyTransportTls
+        src/common/DispatchQueue.hpp
+        src/tls/Net.cpp
+        src/tls/Net.hpp
+        src/tls/TlsBackend.cpp
+        src/tls/TlsContext.cpp
+        src/tls/TlsContext.hpp
+        src/tls/TlsCore.cpp
+        src/tls/TlsCore.hpp
+        src/tls/TlsSession.cpp
+        src/tls/TlsSession.hpp
+        src/tls/TlsStream.cpp
+        src/tls/TlsStream.hpp
+        src/tls/Wire.hpp)
+    add_library(CyTransport::Tls ALIAS CyTransportTls)
+    target_sources(CyTransportTls PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS include
+        FILES
+            include/CyTransport/Tls/Export.hpp
+            include/CyTransport/Tls/TlsBackend.hpp)
+    target_link_libraries(CyTransportTls
+        PUBLIC CyTransport::CyTransport
+        PRIVATE OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+    if(WIN32)
+        target_link_libraries(CyTransportTls PRIVATE ws2_32 crypt32)
+        # The OpenSSL headers include <windows.h>: keep its min/max macros out.
+        target_compile_definitions(CyTransportTls PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    set_target_properties(CyTransportTls PROPERTIES
+        EXPORT_NAME Tls
+        VERSION "${PROJECT_VERSION}"
+        SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+        CXX_EXTENSIONS OFF
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        POSITION_INDEPENDENT_CODE ON)
+    get_target_property(_cytransport_tls_type CyTransportTls TYPE)
+    if(_cytransport_tls_type STREQUAL "SHARED_LIBRARY")
+        target_compile_definitions(CyTransportTls
+            PUBLIC CYTRANSPORT_TLS_SHARED
+            PRIVATE CYTRANSPORT_TLS_BUILDING)
+    endif()
+    cytransport_set_warnings(CyTransportTls)
+endif()
+
+# ---------------------------------------------------------------------------------------------------
 # Tests and examples
 # ---------------------------------------------------------------------------------------------------
 if(CYTRANSPORT_BUILD_TESTS)
@@ -107,7 +163,7 @@ if(CYTRANSPORT_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-if(CYTRANSPORT_BUILD_EXAMPLES AND CYTRANSPORT_BUILD_LOOPBACK)
+if(CYTRANSPORT_BUILD_EXAMPLES AND (CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS))
     add_subdirectory(examples)
 endif()
 
@@ -137,6 +193,19 @@ if(CYTRANSPORT_INSTALL)
         install(EXPORT CyTransportLoopbackTargets
             NAMESPACE CyTransport::
             DESTINATION "${_cytransport_cmake_dir}")
+    endif()
+    if(CYTRANSPORT_BUILD_TLS)
+        install(TARGETS CyTransportTls
+            EXPORT CyTransportTlsTargets
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            FILE_SET HEADERS DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+        install(EXPORT CyTransportTlsTargets
+            NAMESPACE CyTransport::
+            DESTINATION "${_cytransport_cmake_dir}")
+    endif()
+    if(CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS)
         set(_cytransport_arch_independent "")
     else()
         set(_cytransport_arch_independent ARCH_INDEPENDENT)

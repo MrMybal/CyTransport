@@ -4,10 +4,16 @@
 #   cmake --install build/release --prefix <prefix>
 #   cmake -S tests/package -B build/package -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/package
+#
+# The Tls component is checked when the package has it; OpenSSL must then be findable too.
 cmake_minimum_required(VERSION 3.24)
 project(CyTransportPackageTest LANGUAGES CXX)
 
-find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Loopback)
+find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Loopback OPTIONAL_COMPONENTS Tls)
 
 add_executable(CyTransportPackageTest main.cpp)
 target_link_libraries(CyTransportPackageTest PRIVATE CyTransport::CyTransport CyTransport::Loopback)
+if(CyTransport_Tls_FOUND)
+    target_link_libraries(CyTransportPackageTest PRIVATE CyTransport::Tls)
+    target_compile_definitions(CyTransportPackageTest PRIVATE CYT_PACKAGE_HAS_TLS)
+endif()

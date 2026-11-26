@@ -4,6 +4,7 @@
 /out/
 /cmake-build-*/
 CMakeUserPresets.json
+/.deps/
 compile_commands.json
 
 # IDE state

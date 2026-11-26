@@ -5,7 +5,7 @@
 Le contrat de transport de l'écosystème CyLink : une interface C++20 header-only entre les
 bibliothèques qui échangent des données et les piles réseau qui les acheminent.
 
-> **0.1.0, en développement.** Les interfaces peuvent encore changer d'une version mineure à l'autre.
+> **0.1.1, en développement.** Les interfaces peuvent encore changer d'une version mineure à l'autre.
 
 ## Ce que fait la bibliothèque
 
@@ -21,8 +21,9 @@ implémente le contrat.
      ITransportBackend ─► IPeerSession ─► IStream
                           ▲
      ┌──────────────┬─────┴────────┬──────────────────┐
-  QUIC + TLS 1.3   TCP + TLS 1.3   tunnels Syncthing   CyTransport::Loopback
-                                                       (en mémoire, fourni ici)
+  QUIC + TLS 1.3   CyTransport::Tls   tunnels Syncthing   CyTransport::Loopback
+                   (TLS 1.3 sur TCP,                      (en mémoire,
+                    fourni ici)                            fourni ici)
 ```
 
 | Interface | Rôle |
@@ -35,9 +36,9 @@ implémente le contrat.
 | --- | --- | --- |
 | `CyTransport::CyTransport` | `INTERFACE`, header-only | bibliothèque standard C++20 |
 | `CyTransport::Loopback` | bibliothèque statique (partagée avec `BUILD_SHARED_LIBS`) | `CyTransport::CyTransport`, threads |
+| `CyTransport::Tls` | bibliothèque statique, optionnelle (`CYTRANSPORT_BUILD_TLS`) | `CyTransport::CyTransport`, OpenSSL 3, threads |
 
-Les backends réseau (QUIC, TCP, Syncthing) sont des bibliothèques distinctes et ne font pas partie
-de ce dépôt.
+Les backends QUIC et Syncthing sont des bibliothèques distinctes et ne font pas partie de ce dépôt.
 
 ## Prérequis
 
@@ -57,6 +58,9 @@ de ce dépôt.
 [Rapport de validation Linux du 26 novembre 2026](docs/validation-linux-2026-11-26.md) :
 400 exécutions supplémentaires de la suite Loopback réussies avec GCC, plus 20 avec ThreadSanitizer.
 
+Ce tableau couvre le contrat et le backend Loopback. `CyTransport::Tls` n'a pour l'instant été
+compilé et testé que sous Windows, voir [Le backend TLS](#le-backend-tls).
+
 ## Compiler et tester
 
 ```sh
@@ -68,8 +72,9 @@ ctest --preset dev
 | Option | Défaut | Effet |
 | --- | --- | --- |
 | `CYTRANSPORT_BUILD_LOOPBACK` | `ON` | Compile `CyTransport::Loopback`. |
+| `CYTRANSPORT_BUILD_TLS` | `OFF` | Compile `CyTransport::Tls`. Demande OpenSSL 3 ; rien n'est téléchargé. |
 | `CYTRANSPORT_BUILD_TESTS` | `ON` si projet racine | Compile les tests unitaires. |
-| `CYTRANSPORT_BUILD_EXAMPLES` | `ON` si projet racine | Compile `examples/loopback_demo.cpp`. |
+| `CYTRANSPORT_BUILD_EXAMPLES` | `ON` si projet racine | Compile les programmes de `examples/`. |
 | `CYTRANSPORT_INSTALL` | `ON` si projet racine | Génère les règles d'installation et de paquet. |
 | `CYTRANSPORT_WARNINGS_AS_ERRORS` | `OFF` | Fait échouer la compilation sur un avertissement. |
 
@@ -89,6 +94,7 @@ cmake --install build/release --config Release --prefix <préfixe>
 ```cmake
 find_package(CyTransport 0.1 CONFIG REQUIRED)                   # le contrat
 find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Loopback) # le contrat et le loopback
+find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Tls)      # le contrat et TLS sur TCP
 
 target_link_libraries(cyptchat PUBLIC CyTransport::CyTransport)
 target_link_libraries(cyptchat_tests PRIVATE CyTransport::Loopback)
@@ -233,6 +239,80 @@ le travail `Background`. Le loopback livre les datagrammes dans l'ordre et n'en 
 file est pleine ; il annonce `ConnectionMode::Loopback` et aucun délai. Il ignore `address` et
 `timeout` de `connect()` : les pairs sont trouvés par identifiant sur le hub.
 
+## Le backend TLS
+
+`CyTransport::Tls` transporte le contrat sur TLS 1.3 et TCP, avec OpenSSL 3. Il n'est compilé
+qu'avec `-DCYTRANSPORT_BUILD_TLS=ON`, et OpenSSL doit être installé là où CMake le trouve
+(`OPENSSL_ROOT_DIR`, `CMAKE_PREFIX_PATH` ou une toolchain vcpkg).
+
+**Identité.** Un backend présente un certificat, et les deux côtés d'une session présentent le leur.
+Le PeerId d'une extrémité est le SHA-256 de son certificat au format DER, exactement comme Syncthing
+calcule un Device ID. Un backend qui reçoit le `cert.pem` et le `key.pem` d'une instance Syncthing a
+donc pour PeerId le Device ID de cette instance : les membres d'un réseau CyLink sont les mêmes pairs
+pour Syncthing et pour CyTransport. Les certificats ne sont pas vérifiés auprès d'une autorité :
+`connect()` exige `ConnectOptions::peer`, et la connexion échoue avec `AuthenticationFailed` quand le
+certificat du pair ne lui correspond pas.
+
+```cpp
+#include <CyTransport/Tls/TlsBackend.hpp>
+
+using namespace cytransport;
+
+tls::TlsOptions options;
+options.identity = tls::TlsIdentity::fromSyncthingHome(syncthingHome); // ou generateTlsIdentity()
+Result<std::shared_ptr<tls::TlsBackend>> backend = tls::createTlsBackend(options);
+if (!backend) {
+    return; // InvalidArgument : certificat ou clé illisible, ou clé qui ne correspond pas
+}
+(*backend)->listen("0.0.0.0:22100");
+// (*backend)->localPeerId() est le Device ID de l'instance Syncthing.
+
+ConnectOptions peer;
+peer.peer = friendDeviceId;               // obligatoire : l'identité est épinglée
+peer.address = "203.0.113.7:22100";      // "hôte:port", "[v6]:port" ou un nom d'hôte
+(*backend)->connect(peer, onConnected);
+```
+
+| `TlsOptions` | Défaut | Rôle |
+| --- | --- | --- |
+| `identity` | aucun | Certificat et clé, en texte PEM ou en fichiers. Obligatoire. |
+| `streamReceiveWindow` | 256 Kio | Fenêtre de contrôle de flux accordée à chaque flux du pair. |
+| `maxDatagramSize` | 1200 | Plus grand datagramme accepté ; une session prend la plus petite des deux valeurs. 0 désactive les datagrammes. |
+| `datagramQueueCapacity` | 256 | Datagrammes en attente d'envoi, ou reçus et pas encore livrés, au-delà desquels les suivants sont perdus. |
+| `handshakeTimeout` | 10 s | Délai accordé à une connexion entrante pour s'authentifier. |
+| `keepAliveInterval` | 10 s | Intervalle des pings ; ils mesurent `LinkMetrics::rttMs` et `jitterMs`. |
+| `idleTimeout` | 30 s | Une session qui ne reçoit rien pendant ce délai se ferme avec `Timeout`. |
+
+À savoir :
+
+- Une connexion TCP par session. Flux, datagrammes, crédits et pings y sont tramés ; le format est
+  spécifié dans [docs/TlsWireProtocol.md](docs/TlsWireProtocol.md) (en anglais).
+- Les datagrammes gardent leurs frontières et sont perdus quand une file est pleine, mais ils
+  voyagent dans TCP : ils subissent son blocage en tête de ligne. Le média temps réel sera mieux
+  servi par QUIC.
+- Quand deux pairs se connectent l'un à l'autre au même moment, les deux gardent la connexion
+  ouverte par le pair au plus petit PeerId ; chaque côté voit une seule session et les deux appels
+  `connect()` la reçoivent.
+- `connect()` vers un pair déjà connecté renvoie la session sans demander d'adresse.
+- `listen()` prend une adresse numérique ; `listen("")` signifie `0.0.0.0` sur un port choisi par le
+  système, que donne `listeningAddress()`. `connect()` accepte aussi des noms d'hôte, résolus sur un
+  thread à part.
+- `LinkMetrics::mode` vaut `Loopback` pour 127.0.0.0/8 et `::1`, `DirectLAN` pour les adresses
+  privées et lien-local, `DirectWAN_P2P` sinon. `estimatedBandwidthBps` reste à 0, et
+  `packetLossRatio` compte les datagrammes perdus par la file d'envoi locale.
+- Chaque backend fait tourner un thread d'E/S, qui n'exécute aucun code de l'application, et un
+  thread de dispatch pour les callbacks.
+
+`examples/tls_identity.cpp` affiche le PeerId d'un dossier Syncthing, ou crée une nouvelle identité.
+
+| Chaîne de compilation | État de `CyTransport::Tls` (OpenSSL 3.5.2) |
+| --- | --- |
+| MSVC 19.40, statique et DLL | compile sans avertissement en `/W4 /WX` ; tests réussis, 80 exécutions supplémentaires de la suite réussies, 15 sous AddressSanitizer |
+| clang-cl 19 | compile sans avertissement en `/W4 /WX` plus `-Wconversion -Wsign-conversion -Wshadow -Wold-style-cast`, tests réussis |
+| Android NDK r25b et r27c | les sources passent une vérification syntaxique avec les mêmes avertissements traités en erreurs ; pas d'édition de liens (pas d'OpenSSL compilé pour Android ici) |
+| GCC, Clang sous Linux, AppleClang | pas encore compilé |
+| Syncthing v2.1.7 | le PeerId de son `cert.pem` généré est égal à son Device ID, et sa clé PKCS#8 `key.pem` se charge |
+
 ## Écrire un backend
 
 Un backend implémente `ITransportBackend`, `IPeerSession` et `IStream` et doit respecter les règles
@@ -267,21 +347,31 @@ include/CyTransport/            le contrat (header-only)
     ITransportBackend.hpp
     Version.hpp                 source unique du numéro de version
     Loopback/                   headers publics de CyTransport::Loopback
+    Tls/                        headers publics de CyTransport::Tls
+src/common/                     code commun aux backends (file de dispatch)
 src/loopback/                   implémentation de CyTransport::Loopback
-tests/                          tests unitaires, bibliothèque standard seule
+src/tls/                        implémentation de CyTransport::Tls
+tests/                          tests unitaires, bibliothèque standard seule (les tests TLS demandent OpenSSL)
     package/                    consommateur du paquet installé
-examples/                       loopback_demo.cpp
+examples/                       loopback_demo.cpp, tls_identity.cpp
+docs/                           protocole TLS sur le fil, rapports de validation
 cmake/                          modèle de configuration du paquet, options d'avertissement
 ```
 
-## Limites de la 0.1.0
+## Limites de la 0.1.1
 
 - Un flux se ferme dans les deux sens à la fois ; il n'y a pas de demi-fermeture.
 - Rien ne confirme que l'application du pair a consommé les données. Un protocole qui en a besoin
   acquitte à son propre niveau.
 - La reconnexion est laissée à l'application : une session perdue n'est pas reprise.
 - `TransportError` n'est pas intégré à `std::error_code`.
-- GCC, Clang sous Linux et AppleClang n'ont pas encore été compilés.
+- AppleClang n'a pas encore été compilé.
+- `CyTransport::Tls` n'a ni traversée de NAT ni relais : le pair qui écoute doit être joignable.
+- `CyTransport::Tls` ne fait confiance qu'aux identités épinglées : pas d'autorité de certification,
+  pas de contrôle d'expiration ni de révocation.
+- Après une panne réseau, un pair qui se reconnecte est refusé tant que la session périmée de
+  l'autre côté n'a pas expiré (`idleTimeout`), quand cette session périmée est la préférée.
+- Une résolution de nom en cours retarde `shutdown()` jusqu'au retour du résolveur du système.
 
 ## Licence
 
