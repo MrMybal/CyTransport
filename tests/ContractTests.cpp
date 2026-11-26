@@ -33,7 +33,15 @@ static_assert(StreamPriority::Realtime < StreamPriority::Background);
 static_assert(Status{}.hasValue());
 static_assert(Status{TransportError::Timeout}.error() == TransportError::Timeout);
 static_assert(Result<int>{42}.value() == 42);
+static_assert(Result<int>{42}.error() == TransportError::None);
+static_assert(Result<int>{TransportError::Timeout}.error() == TransportError::Timeout);
+static_assert(Result<int>{42}.valueOr(7) == 42);
 static_assert(Result<int>{TransportError::Timeout}.valueOr(7) == 7);
+static_assert([] {
+    Result<int> value{42};
+    const Result<int> constant{7};
+    return value.value() == 42 && constant.value() == 7;
+}());
 
 // asBytes() accepts byte-sized contiguous buffers and nothing else.
 static_assert(ByteBuffer<std::string>);

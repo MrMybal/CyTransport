@@ -50,7 +50,12 @@ repository.
 | MSVC 19.40 (Visual Studio 2022), static and DLL | builds without warnings at `/W4 /WX`, tests pass |
 | clang-cl 19 | builds without warnings at `/W4 /WX`, tests pass |
 | Android NDK r25b and r27c, `arm64-v8a` and `armeabi-v7a` | builds without warnings at `-Wall -Wextra -Wpedantic -Wconversion -Werror`; tests not run on a device |
-| GCC, Clang on Linux, AppleClang | intended targets, not yet verified |
+| GCC 13.3 on Ubuntu 24.04 x64 | static Debug/Release and shared Release tests pass, warnings treated as errors |
+| Clang 18.1.3 on Ubuntu 24.04 x64 | libstdc++ 13 Debug/Release and libc++ 18 Debug tests pass; ASan, UBSan and TSan pass |
+| AppleClang on macOS | intended target, not yet verified |
+
+[Linux validation report, 26 November 2026](docs/validation-linux-2026-11-26.md):
+400 additional Loopback suite runs passed with GCC, plus 20 with ThreadSanitizer.
 
 ## Build and test
 

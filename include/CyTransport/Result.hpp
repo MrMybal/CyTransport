@@ -58,24 +58,23 @@ public:
 
     /// The error, or TransportError::None when a value is held.
     [[nodiscard]] constexpr TransportError error() const noexcept {
-        const TransportError *error = std::get_if<1>(&storage_);
-        return error != nullptr ? *error : TransportError::None;
+        return storage_.index() == 1 ? std::get<1>(storage_) : TransportError::None;
     }
 
     /// @pre hasValue()
     [[nodiscard]] constexpr T &value() & noexcept {
         assert(hasValue());
-        return *std::get_if<0>(&storage_);
+        return std::get<0>(storage_);
     }
     /// @pre hasValue()
     [[nodiscard]] constexpr const T &value() const & noexcept {
         assert(hasValue());
-        return *std::get_if<0>(&storage_);
+        return std::get<0>(storage_);
     }
     /// @pre hasValue()
     [[nodiscard]] constexpr T &&value() && noexcept {
         assert(hasValue());
-        return std::move(*std::get_if<0>(&storage_));
+        return std::get<0>(std::move(storage_));
     }
 
     /// @pre hasValue()

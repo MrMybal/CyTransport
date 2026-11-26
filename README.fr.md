@@ -50,7 +50,12 @@ de ce dépôt.
 | MSVC 19.40 (Visual Studio 2022), statique et DLL | compile sans avertissement en `/W4 /WX`, tests réussis |
 | clang-cl 19 | compile sans avertissement en `/W4 /WX`, tests réussis |
 | Android NDK r25b et r27c, `arm64-v8a` et `armeabi-v7a` | compile sans avertissement en `-Wall -Wextra -Wpedantic -Wconversion -Werror` ; tests non exécutés sur un appareil |
-| GCC, Clang sous Linux, AppleClang | cibles prévues, pas encore vérifiées |
+| GCC 13.3 sous Ubuntu 24.04 x64 | tests statiques Debug/Release et partagés Release réussis, avertissements traités en erreurs |
+| Clang 18.1.3 sous Ubuntu 24.04 x64 | tests libstdc++ 13 Debug/Release et libc++ 18 Debug réussis ; ASan, UBSan et TSan réussis |
+| AppleClang sous macOS | cible prévue, pas encore vérifiée |
+
+[Rapport de validation Linux du 26 novembre 2026](docs/validation-linux-2026-11-26.md) :
+400 exécutions supplémentaires de la suite Loopback réussies avec GCC, plus 20 avec ThreadSanitizer.
 
 ## Compiler et tester
 
