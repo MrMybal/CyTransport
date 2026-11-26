@@ -15,6 +15,8 @@ compile_commands.json
 *.suo
 .cache/
 .claude/settings.local.json
+.CyDocBuild/internal/
+.CyDocBuild/node_modules/
 
 # Local secrets
 .env

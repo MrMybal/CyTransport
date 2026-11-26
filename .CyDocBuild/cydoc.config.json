@@ -1,0 +1,14 @@
+{
+  "name": "CyTransport",
+  "version": "0.1.1",
+  "defaultLocale": "en",
+  "locales": [
+    { "code": "en", "label": "English" },
+    { "code": "fr", "label": "Français" }
+  ],
+  "homePage": "overview",
+  "content": "manual",
+  "assets": "assets",
+  "out": "../Documentation",
+  "modules": []
+}

@@ -1,0 +1,10 @@
+{
+  "name": "cytransport-documentation",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs build",
+    "check": "node build.mjs check"
+  }
+}
