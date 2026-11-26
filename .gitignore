@@ -14,7 +14,6 @@ compile_commands.json
 *.user
 *.suo
 .cache/
-.claude/settings.local.json
 .CyDocBuild/internal/
 .CyDocBuild/node_modules/
 
