@@ -2,10 +2,12 @@
 id: build
 title: Build and integrate
 description: Configure CMake, select components and consume an installed package.
-section: Manual
+section: Start here
 order: 10
-revision: 1
+revision: 2
 parent: overview
+previous: overview#start
+next: quickstart#example
 ---
 
 ## Requirements {#requirements}

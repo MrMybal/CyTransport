@@ -2,10 +2,11 @@
 id: contract
 title: Contrat de transport
 description: Comprendre les erreurs, la sérialisation des callbacks, les durées de vie et la contre-pression.
-section: Manuel
+section: Guides
 order: 30
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
+previous: quickstart#example
+next: loopback
 ---
 
 Les headers documentent chaque méthode. Les règles ci-dessous valent pour tous les backends.
@@ -81,3 +82,9 @@ sous ce seuil ; une écriture volumineuse peut donc le dépasser. Découpez les 
 blocs de quelques dizaines de kilo-octets, et conservez les blocs refusés jusqu'à `onWritable`.
 Un succès ne vaut pas acquittement par l'application distante ; ajoutez un acquittement au
 protocole applicatif lorsqu'il est nécessaire.
+
+## Suivre une écriture {#send-flow}
+
+```diagram
+{"type":"sequence","title":"Données acceptées et contre-pression","description":"BufferFull n'accepte aucun octet. Gardez le même bloc jusqu'à onWritable ; un envoi réussi n'est pas un acquittement applicatif.","actors":[{"id":"app","label":"Application"},{"id":"stream","label":"IStream"},{"id":"peer","label":"Récepteur"}],"messages":[{"from":"app","to":"stream","label":"send(chunk)"},{"from":"stream","to":"app","label":"BufferFull","reply":true},{"from":"stream","to":"app","label":"onWritable"},{"from":"app","to":"stream","label":"send(même bloc)"},{"from":"stream","to":"peer","label":"onData(octets)"}]}
+```

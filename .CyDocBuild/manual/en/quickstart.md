@@ -2,11 +2,27 @@
 id: quickstart
 title: Connect two peers
 description: Register a protocol, open a stream and exchange datagrams.
-section: Manual
+section: Start here
 order: 20
-revision: 1
+revision: 2
 parent: overview
+previous: build#build
+next: contract
 ---
+
+## Run a complete example {#example}
+
+Exchange one reliable stream message and one datagram between two in-memory peers, without certificates or sockets. This uses the existing complete Loopback example, not a new application.
+
+```callout
+{"type":"note","title":"Before you start","body":"Have a C++20 compiler and CMake 3.24+ available, and open a terminal at the source root. TLS remains disabled for this tutorial. See [requirements](doc:build#requirements) if this is your first build."}
+```
+
+```steps
+{"items":[{"title":"Configure","body":"Run `cmake --preset dev`.","result":"CMake creates `build/dev` with tests and examples enabled.","troubleshooting":"Check the CMake and compiler versions; this configuration does not require OpenSSL."},{"title":"Build and run the suites","body":"Run `cmake --build --preset dev`, then `ctest --preset dev`.","result":"The Contract and Loopback CTest suites finish successfully; the demonstration executable is built.","troubleshooting":"Read the first failed command. Use the same preset and build configuration for configure, build and test."},{"title":"Run the echo demonstration","body":"With a single-configuration generator run `./build/dev/bin/CyTransportLoopbackDemo`. With Visual Studio Debug run `./build/dev/bin/Debug/CyTransportLoopbackDemo.exe`.","result":"The terminal shows a stream echo and a datagram echo, then the program exits.","troubleshooting":"Check the executable path and selected configuration. The source is [examples/loopback_demo.cpp](https://github.com/MrMybal/CyTransport/blob/main/examples/loopback_demo.cpp)."}]}
+```
+
+The application wiring below explains the same public calls. It is an integration sketch: the application supplies `backend`, `remoteId` and `voiceFrame`. For a complete program, use the example above.
 
 ## Application wiring {#wiring}
 
@@ -56,14 +72,5 @@ backend->connect(options, [](Result<std::shared_ptr<IPeerSession>> result) {
 
 `examples/loopback_demo.cpp` is a complete program built on the same calls.
 
-## Run a complete example {#example}
 
-The snippet above assumes that the application supplies `backend`, `remoteId`, and `voiceFrame`;
-it illustrates integration calls rather than a complete program. The full
-[loopback demo](https://github.com/MrMybal/CyTransport/blob/main/examples/loopback_demo.cpp)
-creates two backends, registers an echo protocol, sends a stream and datagram, and shuts down.
-Build it using the [development preset](doc:build#build).
-
-Register the receiving protocol before opening its streams. Keep application state alive until
-shutdown returns, and use weak captures for callback owners. See the
-[callback and lifetime rules](doc:contract#lifetime) before adapting the example.
+Register the receiving protocol before opening its streams. Keep captured state alive until shutdown returns, and use weak captures for callback owners. Continue with the [callback and lifetime rules](doc:contract#lifetime).

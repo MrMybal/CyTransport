@@ -50,7 +50,8 @@ NAT traversal or relay. QUIC and Syncthing tunnel backends are separate projects
 Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview) from a local
 checkout. Keep the complete `Documentation/` folder together. The searchable reader includes
 English and French guides, public API reference, flow-control rules, TLS identity setup and the
-wire protocol; reading needs no server or Node.js.
+wire protocol. Guided reading paths, section-aware search, expandable diagrams and a text-accessible
+API object graph help you find the right explanation; reading needs no server or Node.js.
 
 ---
 
@@ -94,7 +95,7 @@ target_link_libraries(myapp PRIVATE CyTransport::Loopback)
 Include `<CyTransport/CyTransport.hpp>` for the shared interfaces. Backend headers live under
 `CyTransport/Loopback/` and `CyTransport/Tls/`. The manual covers
 [installation and package exports](Documentation/Documentation.html#/en/build),
-[connecting peers](Documentation/Documentation.html#/en/quickstart), and
+[the first exchange tutorial](Documentation/Documentation.html#/en/quickstart/example), and
 [callback ownership](Documentation/Documentation.html#/en/contract/lifetime).
 
 ---
@@ -106,7 +107,7 @@ CyTransport uses the [MIT license](LICENSE), copyright 2026 Cyberalien.
 | Library · source | License · terms | Use / scope |
 | --- | --- | --- |
 | [OpenSSL 3](https://github.com/openssl/openssl) | [Apache-2.0](.CyDocBuild/assets/notices/OpenSSL-3.5.2-Apache-2.0.txt) | External dependency of the optional TLS backend; neither bundled nor required by Loopback |
-| [CyDoc 0.1.0](https://github.com/MrMybal/CyDoc) | [MIT](.CyDocBuild/assets/notices/CyDoc-MIT.txt) | Generated documentation reader; independent of the C++ runtime |
+| [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](.CyDocBuild/assets/notices/CyDoc-MIT.txt) | Generated documentation reader; independent of the C++ runtime |
 | [marked](https://github.com/markedjs/marked) | [MIT](.CyDocBuild/assets/notices/marked-MIT.txt) | Documentation Markdown compilation |
 | [PrismJS](https://github.com/PrismJS/prism) | [MIT](.CyDocBuild/assets/notices/PrismJS-MIT.txt) | Documentation code highlighting during generation |
 | [esbuild](https://github.com/evanw/esbuild) | [MIT](.CyDocBuild/assets/notices/esbuild-MIT.txt) | Documentation bundling during generation |

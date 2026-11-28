@@ -2,10 +2,12 @@
 id: loopback
 title: Backend Loopback
 description: Utiliser des pairs isolés en mémoire, sans réseau ni dépendance externe.
-section: Manuel
+section: Guides
 order: 40
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
+parent: contract
+previous: contract
+next: tls
 ---
 
 ## Créer des pairs locaux {#create}

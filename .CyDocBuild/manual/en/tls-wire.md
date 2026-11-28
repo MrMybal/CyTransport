@@ -2,10 +2,12 @@
 id: tls-wire
 title: TLS wire protocol
 description: Implement the version 1 frame format and connection rules.
-section: Manual
+section: Guides
 order: 1
-revision: 1
+revision: 2
 parent: tls
+previous: tls
+next: api
 ---
 
 This is what `CyTransport::Tls` sends on the network. Two implementations that follow it can talk

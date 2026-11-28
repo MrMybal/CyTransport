@@ -2,10 +2,12 @@
 id: loopback
 title: Loopback backend
 description: Use isolated in-memory peers without networking or external dependencies.
-section: Manual
+section: Guides
 order: 40
-revision: 1
-parent: overview
+revision: 2
+parent: contract
+previous: contract
+next: tls
 ---
 
 ## Create local peers {#create}

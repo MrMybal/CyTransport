@@ -2,11 +2,12 @@
 id: api
 title: Public API reference
 description: Find public operations, value types and backend factory functions.
-section: Manual
+section: Reference
 order: 60
-revision: 1
-parent: overview
+revision: 2
 kind: api
+previous: tls-wire
+next: troubleshooting
 ---
 
 Include `<CyTransport/CyTransport.hpp>` for the shared contract. The namespace is
@@ -100,3 +101,11 @@ above. The points that are easy to miss:
 
 `tests/LoopbackTests.cpp` exercises these rules through the interfaces only, and can be adapted to
 any backend.
+
+## Object relationships {#objects}
+
+Use the text view to inspect each object and follow its reference link. Enter exploration only when you want to pan or zoom; ordinary scrolling remains available while reading.
+
+```graph
+{"id":"transport-objects","controls":"minimal","title":"Backend, session and stream","nodes":[{"id":"backend","title":"ITransportBackend","x":20,"y":30,"description":"Registers protocols and establishes peer sessions.","outputs":[{"id":"session","label":"session","type":"object"}],"link":"doc:api#backend"},{"id":"session","title":"IPeerSession","x":330,"y":30,"description":"An authenticated peer connection carrying streams and channel datagrams.","inputs":[{"id":"backend","label":"backend","type":"object"}],"outputs":[{"id":"stream","label":"stream","type":"object"}],"link":"doc:api#session"},{"id":"stream","title":"IStream","x":640,"y":30,"description":"An ordered byte stream with callbacks and all-or-nothing sends.","inputs":[{"id":"session","label":"session","type":"object"}],"link":"doc:api#stream"}],"links":[{"from":["backend","session"],"to":["session","backend"],"type":"object"},{"from":["session","stream"],"to":["stream","session"],"type":"object"}]}
+```

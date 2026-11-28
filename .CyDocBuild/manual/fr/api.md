@@ -2,11 +2,12 @@
 id: api
 title: Référence de l'API publique
 description: Retrouver les opérations publiques, types valeur et fonctions de création de backends.
-section: Manuel
+section: Référence
 order: 60
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
 kind: api
+previous: tls-wire
+next: troubleshooting
 ---
 
 Incluez `<CyTransport/CyTransport.hpp>` pour le contrat commun. L'espace de noms
@@ -103,3 +104,11 @@ ci-dessus. Les points faciles à manquer :
 
 `tests/LoopbackTests.cpp` exerce ces règles uniquement à travers les interfaces et peut être adapté
 à n'importe quel backend.
+
+## Relations entre objets {#objects}
+
+Utilisez la vue textuelle pour examiner chaque objet et suivre son lien de référence. Activez l'exploration seulement pour déplacer ou zoomer ; le défilement normal reste disponible pendant la lecture.
+
+```graph
+{"id":"transport-objects","controls":"minimal","title":"Backend, session et flux","nodes":[{"id":"backend","title":"ITransportBackend","x":20,"y":30,"description":"Enregistre les protocoles et établit les sessions avec les pairs.","outputs":[{"id":"session","label":"session","type":"object"}],"link":"doc:api#backend"},{"id":"session","title":"IPeerSession","x":330,"y":30,"description":"Une connexion authentifiée portant les flux et les datagrammes par canal.","inputs":[{"id":"backend","label":"backend","type":"object"}],"outputs":[{"id":"stream","label":"flux","type":"object"}],"link":"doc:api#session"},{"id":"stream","title":"IStream","x":640,"y":30,"description":"Un flux d'octets ordonné avec callbacks et envois en tout ou rien.","inputs":[{"id":"session","label":"session","type":"object"}],"link":"doc:api#stream"}],"links":[{"from":["backend","session"],"to":["session","backend"],"type":"object"},{"from":["session","stream"],"to":["stream","session"],"type":"object"}]}
+```

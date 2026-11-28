@@ -10,19 +10,28 @@ if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 2
 
 const checkout = resolve(process.env.CYDOC_ROOT || join(workspace, '../../CyDoc'));
 const metadata = JSON.parse(await readFile(join(checkout, 'package.json'), 'utf8'));
-if (metadata.name !== 'cydoc' || metadata.version !== '0.1.0' ||
+const pinned = JSON.parse(await readFile(join(workspace, 'cydoc-toolchain.json'), 'utf8'));
+if (metadata.name !== 'cydoc' || metadata.version !== pinned.version ||
     metadata.repository?.url !== 'git+https://github.com/MrMybal/CyDoc.git') {
-  throw new Error('CYDOC_ROOT must identify a built official CyDoc 0.1.0 checkout.');
+  throw new Error(`CYDOC_ROOT must identify the official CyDoc ${pinned.version} checkout.`);
 }
+const revision = spawnSync('git', ['-c', `safe.directory=${checkout.replaceAll('\\', '/')}`,
+  '-C', checkout, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
+if (revision.status !== 0 || revision.stdout.trim() !== pinned.commit) {
+  throw new Error(`CyDoc must be checked out at ${pinned.commit}.`);
+}
+const clean = spawnSync('git', ['-c', `safe.directory=${checkout.replaceAll('\\', '/')}`,
+  '-C', checkout, 'diff', '--quiet', 'HEAD', '--', 'src', 'tools', 'web', 'tsconfig.json', 'package.json']);
+if (clean.status !== 0) throw new Error('The pinned CyDoc toolchain has local source changes.');
 
-// CyDoc's exporter refreshes its dist/viewer.css. Use a private toolchain copy so the
-// documentation build never changes the original CyDoc checkout.
-const toolchain = join(workspace, 'internal/toolchain');
+// Compile the pinned reader in a private cache; never modify the CyDoc checkout.
+const toolchain = join(workspace, `internal/toolchain-${pinned.version}-${pinned.commit.slice(0, 7)}`);
 await mkdir(toolchain, { recursive: true });
-for (const directory of ['dist', 'tools', 'web']) {
+for (const directory of ['src', 'tools', 'web']) {
   await cp(join(checkout, directory), join(toolchain, directory), { recursive: true });
 }
 await cp(join(checkout, 'package.json'), join(toolchain, 'package.json'));
+await cp(join(checkout, 'tsconfig.json'), join(toolchain, 'tsconfig.json'));
 const readerPath = join(toolchain, 'web/reader.html');
 const readerTemplate = (await readFile(readerPath, 'utf8'))
   .replace('<html lang="fr">', '<html lang="en">')
@@ -33,8 +42,6 @@ const readerTemplate = (await readFile(readerPath, 'utf8'))
   .replace('Activez JavaScript pour utiliser le lecteur de documentation CyDoc.',
     'Enable JavaScript to read the CyTransport manual.');
 await writeFile(readerPath, readerTemplate);
-await mkdir(join(toolchain, 'src'), { recursive: true });
-await cp(join(checkout, 'src/viewer.css'), join(toolchain, 'src/viewer.css'));
 const dependencyLink = join(toolchain, 'node_modules');
 const dependencies = await realpath(join(checkout, 'node_modules'));
 try {
@@ -43,6 +50,11 @@ try {
   if (error.code !== 'ENOENT') throw error;
   await symlink(dependencies, dependencyLink, process.platform === 'win32' ? 'junction' : 'dir');
 }
+const compiled = spawnSync(process.execPath,
+  [join(dependencies, 'typescript/bin/tsc'), '--project', join(toolchain, 'tsconfig.json')],
+  { cwd: toolchain, stdio: 'inherit' });
+if (compiled.error) throw compiled.error;
+if (compiled.status !== 0) process.exit(compiled.status || 1);
 
 const built = spawnSync(process.execPath,
   [join(toolchain, 'tools/cli.mjs'), command, join(workspace, 'cydoc.config.json')],

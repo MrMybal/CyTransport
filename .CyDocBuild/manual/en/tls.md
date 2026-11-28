@@ -2,10 +2,12 @@
 id: tls
 title: TLS over TCP backend
 description: Configure OpenSSL identity pinning, multiplexing and network timeouts.
-section: Manual
+section: Guides
 order: 50
-revision: 1
-parent: overview
+revision: 2
+parent: contract
+previous: loopback
+next: tls-wire
 ---
 
 ## Configure identity and transport {#identity}

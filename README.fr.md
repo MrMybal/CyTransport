@@ -52,7 +52,9 @@ projets distincts.
 Ouvrez [Documentation/Documentation.html](Documentation/Documentation.html#/fr/overview) depuis une
 copie locale du dépôt. Gardez le dossier `Documentation/` complet. Le lecteur avec recherche
 réunit guides anglais et français, référence de l'API publique, règles de contrôle de flux,
-configuration des identités TLS et protocole sur le fil ; sa lecture ne demande ni serveur ni Node.js.
+configuration des identités TLS et protocole sur le fil. Parcours guidés, recherche par rubrique,
+schémas agrandissables et graphe d'API avec vue textuelle facilitent l'orientation ; la lecture
+ne demande ni serveur ni Node.js.
 
 ---
 
@@ -97,7 +99,7 @@ target_link_libraries(myapp PRIVATE CyTransport::Loopback)
 Incluez `<CyTransport/CyTransport.hpp>` pour les interfaces communes. Les headers de backends
 sont dans `CyTransport/Loopback/` et `CyTransport/Tls/`. Le manuel décrit
 [l'installation et les exports de paquet](Documentation/Documentation.html#/fr/build),
-[la connexion des pairs](Documentation/Documentation.html#/fr/quickstart) et
+[le tutoriel du premier échange](Documentation/Documentation.html#/fr/quickstart/example) et
 [les durées de vie des callbacks](Documentation/Documentation.html#/fr/contract/lifetime).
 
 ---
@@ -109,7 +111,7 @@ CyTransport utilise la [licence MIT](LICENSE), copyright 2026 Cyberalien.
 | Bibliothèque · sources | Licence · texte | Utilisation / périmètre |
 | --- | --- | --- |
 | [OpenSSL 3](https://github.com/openssl/openssl) | [Apache-2.0](.CyDocBuild/assets/notices/OpenSSL-3.5.2-Apache-2.0.txt) | Dépendance externe du backend TLS optionnel ; ni embarquée ni requise par Loopback |
-| [CyDoc 0.1.0](https://github.com/MrMybal/CyDoc) | [MIT](.CyDocBuild/assets/notices/CyDoc-MIT.txt) | Lecteur de documentation généré ; indépendant du runtime C++ |
+| [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](.CyDocBuild/assets/notices/CyDoc-MIT.txt) | Lecteur de documentation généré ; indépendant du runtime C++ |
 | [marked](https://github.com/markedjs/marked) | [MIT](.CyDocBuild/assets/notices/marked-MIT.txt) | Compilation Markdown de la documentation |
 | [PrismJS](https://github.com/PrismJS/prism) | [MIT](.CyDocBuild/assets/notices/PrismJS-MIT.txt) | Coloration du code pendant la génération de la documentation |
 | [esbuild](https://github.com/evanw/esbuild) | [MIT](.CyDocBuild/assets/notices/esbuild-MIT.txt) | Regroupement de la documentation pendant sa génération |

@@ -2,11 +2,27 @@
 id: quickstart
 title: Connecter deux pairs
 description: Enregistrer un protocole, ouvrir un flux et échanger des datagrammes.
-section: Manuel
+section: Pour commencer
 order: 20
-sourceRevision: 1
+sourceRevision: 2
 parent: overview
+previous: build#build
+next: contract
 ---
+
+## Lancer un exemple complet {#example}
+
+Échangez un message de flux fiable et un datagramme entre deux pairs en mémoire, sans certificat ni socket. Ce parcours utilise la démonstration Loopback complète existante, pas une nouvelle application.
+
+```callout
+{"type":"note","title":"Avant de commencer","body":"Prévoyez un compilateur C++20 et CMake 3.24+, puis ouvrez un terminal à la racine des sources. TLS reste désactivé pour ce tutoriel. Consultez les [prérequis](doc:build#requirements) pour une première compilation."}
+```
+
+```steps
+{"items":[{"title":"Configurer","body":"Lancez `cmake --preset dev`.","result":"CMake crée `build/dev` avec les tests et les exemples activés.","troubleshooting":"Vérifiez les versions de CMake et du compilateur ; cette configuration n'a pas besoin d'OpenSSL."},{"title":"Compiler et exécuter les suites","body":"Lancez `cmake --build --preset dev`, puis `ctest --preset dev`.","result":"Les suites CTest Contract et Loopback se terminent avec succès ; l'exécutable de démonstration est construit.","troubleshooting":"Lisez la première commande en échec. Utilisez le même preset et la même configuration pour configurer, compiler et tester."},{"title":"Lancer la démonstration d'écho","body":"Avec un générateur à configuration unique, lancez `./build/dev/bin/CyTransportLoopbackDemo`. Avec Visual Studio Debug, lancez `./build/dev/bin/Debug/CyTransportLoopbackDemo.exe`.","result":"Le terminal affiche un écho de flux et un écho de datagramme, puis le programme se termine.","troubleshooting":"Vérifiez le chemin de l'exécutable et la configuration choisie. Le code est dans [examples/loopback_demo.cpp](https://github.com/MrMybal/CyTransport/blob/main/examples/loopback_demo.cpp)."}]}
+```
+
+Les appels ci-dessous expliquent la même API publique. C'est un extrait d'intégration : l'application fournit `backend`, `remoteId` et `voiceFrame`. Pour un programme complet, utilisez l'exemple ci-dessus.
 
 ## Connexion à l’application {#wiring}
 
@@ -56,14 +72,5 @@ backend->connect(options, [](Result<std::shared_ptr<IPeerSession>> result) {
 
 `examples/loopback_demo.cpp` est un programme complet construit sur les mêmes appels.
 
-## Lancer un exemple complet {#example}
 
-L'extrait ci-dessus suppose que l'application fournit `backend`, `remoteId` et `voiceFrame` ;
-il montre des appels d'intégration et ne constitue pas un programme complet. La
-[démonstration Loopback complète](https://github.com/MrMybal/CyTransport/blob/main/examples/loopback_demo.cpp)
-crée deux backends, enregistre un protocole d'écho, envoie un flux et un datagramme, puis s'arrête.
-Compilez-la avec le [preset de développement](doc:build#build).
-
-Enregistrez le protocole récepteur avant d'ouvrir ses flux. Gardez l'état applicatif en vie jusqu'au
-retour de shutdown, et utilisez des captures faibles pour les propriétaires de callbacks.
-Consultez les [règles de durée de vie](doc:contract#lifetime) avant d'adapter l'exemple.
+Enregistrez le protocole récepteur avant d'ouvrir ses flux. Gardez l'état capturé en vie jusqu'au retour de shutdown, et utilisez des captures faibles pour les propriétaires de callbacks. Poursuivez avec les [règles de durée de vie](doc:contract#lifetime).

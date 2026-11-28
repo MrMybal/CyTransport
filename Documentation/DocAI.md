@@ -35,7 +35,9 @@ and stream sends are all-or-nothing with BufferFull/onWritable backpressure.
 
 Author only public usage and API explanations in `.CyDocBuild/manual/en` and `manual/fr`.
 The English source and complete French edition share stable IDs and anchors. Rebuild with the
-official CyDoc 0.1.0 toolchain as described in `.CyDocBuild/README.md`. Do not edit generated
+official CyDoc 0.2.0 toolchain, pinned to `9837f81`, as described in `.CyDocBuild/README.md`.
+Parents define the tree; previous/next define the reading path. Keep their destinations and
+all existing heading/code/media IDs consistent across translations. Do not edit generated
 data/bundles, publish implementation listings, or put agent instructions and verification reports
 inside the human manual. Keep this guide separate from navigation and search.
 

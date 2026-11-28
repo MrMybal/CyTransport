@@ -2,10 +2,12 @@
 id: build
 title: Compiler et intégrer
 description: Configurer CMake, choisir les composants et utiliser un paquet installé.
-section: Manuel
+section: Pour commencer
 order: 10
-sourceRevision: 1
+sourceRevision: 2
 parent: overview
+previous: overview#start
+next: quickstart#example
 ---
 
 ## Prérequis {#requirements}

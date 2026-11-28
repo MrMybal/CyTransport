@@ -1,54 +1,52 @@
 ---
 id: troubleshooting
 title: Résoudre les problèmes
-description: Diagnostiquer les connexions, la contre-pression, la livraison et la fermeture.
-section: Manuel
+description: Partir du symptôme, vérifier sa cause et confirmer la correction.
+section: Dépannage
 order: 70
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
+previous: api
+next: license
 ---
+
+Choisissez le symptôme ci-dessous, effectuez la vérification, puis confirmez le résultat attendu après correction. Distinguez le statut immédiat de l'API d'une erreur asynchrone du callback.
 
 ## La connexion ne démarre pas {#connection}
 
-Vérifiez le `Status` immédiat de `connect()`. `InvalidArgument` et `ShuttingDown` signifient
-qu'aucun callback ne suivra. Après un succès, gardez l'état capturé en vie jusqu'à son unique
-complétion. Pour TLS, donnez un PeerId attendu non nul, une adresse joignable et une paire
-certificat/clé qui correspond.
+**Vérifier.** Vérifiez le `Status` immédiat de `connect()`. `InvalidArgument` ou `ShuttingDown` signifie que la tentative n'a pas commencé et qu'aucun callback ne suivra. Après un succès, examinez le résultat du callback : `PeerUnreachable` concerne l'adresse/le listener ; `AuthenticationFailed`, la négociation ou l'empreinte attendue ; `Timeout`, la joignabilité et les délais.
 
-`PeerUnreachable` oriente vers l'adresse, le listener ou le chemin réseau. `AuthenticationFailed`
-oriente vers la négociation d'identité ou l'épinglage de l'empreinte. Vérifiez l'empreinte complète
-du certificat attendu, pas sa forme abrégée des journaux. `Timeout` demande de contrôler la
-réactivité du pair et les délais configurés.
+**Corriger.** Pour TLS, fournissez un PeerId attendu non nul, une adresse joignable et une paire certificat/clé compatible. Comparez l'empreinte complète, pas `toShortHex()`. Gardez l'état du callback en vie jusqu'à sa complétion. Consultez [l'identité TLS](doc:tls#identity).
+
+**Résultat attendu.** Un statut immédiat réussi est suivi d'exactement un callback contenant une session ou une erreur explicite. Un statut immédiat en échec n'a pas de callback.
 
 ## Un flux est refusé ou n'accepte plus les écritures {#stream}
 
-Enregistrez le même identifiant de protocole valide côté récepteur avant d'ouvrir le flux.
-`ProtocolNotSupported` arrive de façon asynchrone par `onClosed` si aucun gestionnaire n'est enregistré.
+**Vérifier.** Distinguez `ProtocolNotSupported` dans `onClosed` de `BufferFull` renvoyé par `send()`. Vérifiez l'identifiant de protocole du récepteur, ses callbacks et l'état de lecture.
 
-Pour `BufferFull`, conservez le bloc refusé entier et réessayez depuis `onWritable`. Ne bouclez
-pas activement et ne bloquez pas un callback du backend en attendant. Si le récepteur a appelé
-`setReadEnabled(false)`, reprenez la lecture lorsque l'application peut consommer les données
-en tampon. Découpez les gros transferts en blocs bornés.
+**Corriger.** Enregistrez le même identifiant valide avant d'ouvrir le flux. Pour `BufferFull`, gardez le bloc refusé entier et réessayez depuis `onWritable` ; ne bouclez pas activement et ne bloquez pas un callback. Reprenez une réception suspendue dès qu'elle peut consommer, et utilisez des blocs bornés. Voir le [contrôle de flux](doc:contract#backpressure).
+
+**Résultat attendu.** Le récepteur obtient le flux et ses octets. Après un épisode de tampon plein, `onWritable` permet une nouvelle tentative ou `onClosed` annonce la fin.
 
 ## Un datagramme ou le dernier message manque {#delivery}
 
-Installez un gestionnaire sur le canal convenu et respectez `maxDatagramSize()`. Zéro signifie
-que les datagrammes ne sont pas pris en charge. Une file pleine peut perdre un datagramme malgré
-un statut d'envoi réussi. Avec TLS, les datagrammes partagent aussi l'ordre et le blocage en tête de ligne de TCP.
+**Vérifier.** Vérifiez le canal convenu, son gestionnaire et `maxDatagramSize()`. Zéro signifie non pris en charge. Une file pleine peut perdre un datagramme malgré un envoi réussi. Les datagrammes TLS subissent aussi le blocage en tête de ligne de TCP.
 
-La fermeture de session et l'arrêt du backend abandonnent les données en attente. Pour un dernier
-message important, échangez un acquittement applicatif ou terminez son flux avant la session.
+**Corriger.** Installez le gestionnaire avant l'envoi et respectez la limite annoncée. Pour un dernier message de flux important, échangez un acquittement applicatif ou terminez le flux avant sa session ; la fermeture de session et shutdown abandonnent les données en attente.
+
+**Résultat attendu.** Un transfert fiable est terminé lorsque le protocole applicatif le confirme. Le seul succès d'envoi d'un datagramme ne prouve jamais son arrivée.
 
 ## L'arrêt ou la reconnexion tarde {#shutdown}
 
-Gardez les callbacks courts et non bloquants. Un arrêt depuis un thread applicatif attend leur fin.
-La résolution de noms TLS utilise le résolveur système et peut retarder la destruction tant qu'une
-recherche est en cours. Une session TLS préférée devenue périmée peut persister jusqu'à son délai
-d'inactivité ; la reconnexion est gérée par l'application.
+**Vérifier.** Identifiez les callbacks bloquants, une résolution DNS système en cours ou une session TLS préférée périmée dont le délai d'inactivité n'est pas encore expiré.
+
+**Corriger.** Gardez les callbacks courts et non bloquants. Shutdown depuis un thread applicatif attend leur retour ; une résolution système TLS peut aussi le retarder. Gérez les tentatives de reconnexion dans l'application et laissez la session périmée atteindre son délai d'inactivité. Voir les [limites TLS](doc:tls#limits).
+
+**Résultat attendu.** Shutdown revient après la fin des callbacks. Une reconnexion produit une nouvelle session quand le pair peut l'accepter ; un ancien handle fermé ne redevient jamais connecté.
 
 ## OpenSSL est introuvable {#openssl}
 
-Activez `CYTRANSPORT_BUILD_TLS`, installez OpenSSL 3 pour l'architecture et le runtime choisis,
-puis configurez son préfixe via `OPENSSL_ROOT_DIR`, `CMAKE_PREFIX_PATH` ou une toolchain vcpkg.
-Utilisez un nouveau répertoire de compilation après un changement de toolchain.
-La configuration ne télécharge pas les dépendances.
+**Vérifier.** Vérifiez `CYTRANSPORT_BUILD_TLS=ON` et la présence d'OpenSSL 3 pour l'architecture, le compilateur et le runtime choisis.
+
+**Corriger.** Fournissez le préfixe d'installation via `OPENSSL_ROOT_DIR`, `CMAKE_PREFIX_PATH` ou une toolchain vcpkg. Séparez les répertoires après un changement de toolchain. CMake ne télécharge pas les dépendances. Voir [activer TLS](doc:build#tls-build).
+
+**Résultat attendu.** La configuration détecte OpenSSL 3 et génère la cible TLS ; les bibliothèques correspondantes sont disponibles à l'édition de liens.

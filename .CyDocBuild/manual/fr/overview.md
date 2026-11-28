@@ -2,19 +2,24 @@
 id: overview
 title: CyTransport
 description: Choisir le contrat, un backend et un parcours d'intégration.
-section: Manuel
+section: Pour commencer
 order: 0
-sourceRevision: 1
+sourceRevision: 2
+previous:
+next: build
 ---
 
-CyTransport est le contrat de transport C++20 de l'écosystème CyLink. Écrivez les
-protocoles applicatifs contre trois interfaces, puis choisissez un backend en mémoire ou réseau
-dans l'application. Le contrat est header-only et utilise uniquement la bibliothèque standard.
+CyTransport est une bibliothèque C++20 destinée aux développeurs qui veulent la même API
+de transport pour les tests locaux et la communication réseau. Vos protocoles dépendent d'un
+backend, d'une session avec un pair et de flux d'octets. L'application choisit leur implémentation.
+
+Le contrat header-only utilise seulement la bibliothèque standard. Loopback relie les pairs dans
+un même processus ; le backend TLS optionnel relie des pairs joignables sur TLS 1.3 et TCP avec OpenSSL 3.
 
 ## Choisir un point de départ {#start}
 
 - [Compiler et intégrer](doc:build) : cibles CMake, TLS optionnel et paquets installés.
-- [Connecter deux pairs](doc:quickstart) : gestionnaires de protocole, sessions, flux et datagrammes.
+- [Réussir le premier échange](doc:quickstart#example) : un court tutoriel Loopback, puis les appels applicatifs.
 - [Comprendre le contrat](doc:contract) : callbacks, durées de vie, contre-pression et fermeture.
 - [Utiliser Loopback](doc:loopback) pour les connexions locales et les tests de protocoles applicatifs.
 - [Utiliser TLS sur TCP](doc:tls) pour communiquer avec des pairs joignables et authentifiés.
@@ -23,7 +28,7 @@ dans l'application. Le contrat est header-only et utilise uniquement la biblioth
 ## Couches {#layers}
 
 ```diagram
-{"type":"flow","title":"Choisir un backend sous le même contrat de transport","nodes":[{"id":"app","label":"Protocoles applicatifs","x":0,"y":0},{"id":"contract","label":"Contrat CyTransport","x":240,"y":0},{"id":"backend","label":"Loopback ou TLS / TCP","x":480,"y":0}],"edges":[{"from":"app","to":"contract"},{"from":"contract","to":"backend"}]}
+{"type":"flow","title":"Choisir un backend sous le même contrat de transport","nodes":[{"id":"app","label":"Protocoles applicatifs","x":0,"y":0},{"id":"contract","label":"Contrat CyTransport","x":240,"y":0},{"id":"backend","label":"Loopback ou TLS / TCP","x":480,"y":0}],"edges":[{"from":"app","to":"contract"},{"from":"contract","to":"backend"}],"description":"Les protocoles applicatifs utilisent le même contrat. L'application fournit le backend en mémoire ou TLS."}
 ```
 
 | Cible | Rôle | Dépendances |
@@ -41,3 +46,7 @@ de Syncthing.
 Ce manuel décrit la **0.1.1, en développement**. Les interfaces peuvent changer entre versions
 mineures. Le projet est distribué sous [licence MIT](doc:license). Les limites propres à chaque
 backend sont présentées dans leurs pages respectives.
+
+```callout
+{"type":"tip","title":"Suivre un parcours","body":"Commencez par [compiler et intégrer](doc:build), puis [lancez le tutoriel Loopback](doc:quickstart#example) avant de lire le contrat des callbacks. Les liens Précédent/Suivant suivent ce parcours ; l'arbre reste disponible pour une consultation directe. La recherche peut ouvrir la rubrique pertinente d'une longue page."}
+```

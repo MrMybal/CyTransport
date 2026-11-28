@@ -2,10 +2,11 @@
 id: contract
 title: Transport contract
 description: Understand errors, callback serialization, ownership and backpressure.
-section: Manual
+section: Guides
 order: 30
-revision: 1
-parent: overview
+revision: 2
+previous: quickstart#example
+next: loopback
 ---
 
 The headers document every method. The rules below hold for every backend.
@@ -76,3 +77,9 @@ The send buffer uses a high-water mark. A single write is accepted whole when th
 that mark, so a large write can overshoot it. Send large payloads in chunks of tens of kilobytes
 and keep unaccepted chunks until `onWritable`. Never interpret success as remote application
 acknowledgement; add an acknowledgement to the application protocol when required.
+
+## Trace one write {#send-flow}
+
+```diagram
+{"type":"sequence","title":"Accepted data and backpressure","description":"BufferFull accepts no bytes. Keep the same chunk until onWritable; successful send is not an application acknowledgement.","actors":[{"id":"app","label":"Application"},{"id":"stream","label":"IStream"},{"id":"peer","label":"Receiver"}],"messages":[{"from":"app","to":"stream","label":"send(chunk)"},{"from":"stream","to":"app","label":"BufferFull","reply":true},{"from":"stream","to":"app","label":"onWritable"},{"from":"app","to":"stream","label":"send(same chunk)"},{"from":"stream","to":"peer","label":"onData(bytes)"}]}
+```

@@ -2,10 +2,12 @@
 id: tls-wire
 title: Protocole TLS sur le fil
 description: Implémenter les trames de version 1 et les règles de connexion.
-section: Manuel
+section: Guides
 order: 1
-sourceRevision: 1
+sourceRevision: 2
 parent: tls
+previous: tls
+next: api
 ---
 
 Voici ce que `CyTransport::Tls` transmet sur le réseau. Deux implémentations qui respectent

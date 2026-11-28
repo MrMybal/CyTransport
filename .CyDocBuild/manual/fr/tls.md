@@ -2,10 +2,12 @@
 id: tls
 title: Backend TLS sur TCP
 description: Configurer l'épinglage d'identité OpenSSL, le multiplexage et les délais réseau.
-section: Manuel
+section: Guides
 order: 50
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
+parent: contract
+previous: loopback
+next: tls-wire
 ---
 
 ## Configurer l’identité et le transport {#identity}

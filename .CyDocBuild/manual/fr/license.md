@@ -2,10 +2,11 @@
 id: license
 title: Licence et composants
 description: Distinguer la licence du projet, la dépendance TLS optionnelle et les outils de documentation.
-section: Manuel
+section: Référence
 order: 80
-sourceRevision: 1
-parent: overview
+sourceRevision: 2
+previous: troubleshooting
+next:
 ---
 
 ## Licence du projet {#project}
@@ -20,7 +21,7 @@ licence du projet se trouve dans le fichier `LICENSE` du dépôt.
 | --- | --- | --- |
 | CyTransport | MIT | Sources du contrat et des backends Loopback et TLS |
 | OpenSSL 3 | Apache-2.0 | Dépendance externe du backend TLS optionnel ; inutile au contrat et à Loopback |
-| CyDoc 0.1.0 | MIT | Ce lecteur de documentation généré ; séparé du runtime C++ |
+| CyDoc 0.2.0 | MIT | Ce lecteur de documentation généré ; séparé du runtime C++ |
 | marked, PrismJS, esbuild | MIT | Outils de compilation et de regroupement de la documentation ; aucune dépendance C++ |
 
 Les notices complètes accompagnent ce lecteur sous `DocData/assets/notices/`. Lors de la

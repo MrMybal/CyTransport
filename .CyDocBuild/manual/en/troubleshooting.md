@@ -1,49 +1,52 @@
 ---
 id: troubleshooting
 title: Troubleshooting
-description: Diagnose connection errors, backpressure, delivery and teardown.
-section: Manual
+description: Start from a symptom, check its cause and confirm the remedy.
+section: Support
 order: 70
-revision: 1
-parent: overview
+revision: 2
+previous: api
+next: license
 ---
+
+Find the symptom below, perform its check, then confirm the expected result after the remedy. Keep the immediate API status distinct from an asynchronous callback error.
 
 ## Connection does not start {#connection}
 
-Check the immediate `Status` from `connect()`. `InvalidArgument` and `ShuttingDown` mean no callback
-will follow. After success, keep the callback's captured state alive until its single completion.
-For TLS, provide a non-null expected PeerId, a reachable address and a certificate/key pair that matches.
+**Check.** Check the immediate `Status` from `connect()`. `InvalidArgument` or `ShuttingDown` means the attempt did not start and no callback will follow. After success, inspect the callback result: `PeerUnreachable` concerns the address/listener; `AuthenticationFailed` concerns the handshake or expected fingerprint; `Timeout` concerns reachability and time limits.
 
-`PeerUnreachable` points to the address, listener or network path. `AuthenticationFailed` points
-to the identity handshake or fingerprint pinning. Check the full expected certificate fingerprint,
-not its shortened log form. `Timeout` requires checking peer responsiveness and configured timeouts.
+**Remedy.** For TLS, supply a non-null expected PeerId, a reachable address and a matching certificate/key pair. Compare the full fingerprint, not `toShortHex()`. Keep callback state alive until completion. See [TLS identity](doc:tls#identity).
+
+**Expected result.** A successful immediate status is followed by exactly one callback containing a session or an explicit error. A failed immediate status has no callback.
 
 ## A stream is refused or stops accepting writes {#stream}
 
-Register the same valid protocol ID at the receiving backend before opening the stream.
-`ProtocolNotSupported` is delivered asynchronously through `onClosed` when the receiver has no handler.
+**Check.** Distinguish `ProtocolNotSupported` in `onClosed` from `BufferFull` returned by `send()`. Check the receiver's protocol ID, installed callbacks and read-enabled state.
 
-For `BufferFull`, retain the entire refused chunk and retry from `onWritable`. Do not spin or
-block a backend callback while waiting. If the receiver called `setReadEnabled(false)`, resume
-reading when the application can consume the buffered data. Send large transfers in bounded chunks.
+**Remedy.** Register the same valid protocol ID before opening its stream. On `BufferFull`, retain the entire refused chunk and retry from `onWritable`; never spin or block a callback. Resume a paused receiver when it can consume data and use bounded chunks. See [flow control](doc:contract#backpressure).
+
+**Expected result.** The receiver gets the stream and its bytes. After a full-buffer episode, either `onWritable` permits a retry or `onClosed` reports termination.
 
 ## Datagram or final message is missing {#delivery}
 
-Install a handler on the agreed channel and respect `maxDatagramSize()`. Zero means datagrams are
-unsupported. A full queue can drop datagrams despite successful send status. With TLS, datagrams
-also share TCP's ordering and head-of-line blocking.
+**Check.** Check the agreed channel, its receiver handler and `maxDatagramSize()`. Zero means unsupported. A full queue may drop a datagram despite a successful send status. TLS datagrams also share TCP head-of-line blocking.
 
-Session close and backend shutdown discard queued data. For an important final message, exchange
-an application acknowledgement or finish its stream before ending the session.
+**Remedy.** Install the channel handler before sending and keep the payload within the announced limit. For an important final stream message, exchange an application acknowledgement or finish the stream before closing its session; session close and shutdown discard queued data.
+
+**Expected result.** A reliable transfer is complete when the application protocol confirms it. Datagram send success alone never proves arrival.
 
 ## Shutdown or reconnection is delayed {#shutdown}
 
-Keep callbacks short and nonblocking. Application-thread shutdown waits for callbacks to finish.
-TLS host name resolution uses the system resolver and may delay teardown while a lookup runs.
-A stale preferred TLS session may remain until its idle timeout; reconnection is application-managed.
+**Check.** Identify callbacks that block, an outstanding system DNS lookup, or a preferred stale TLS session whose idle timeout has not expired.
+
+**Remedy.** Keep callbacks short and nonblocking. Application-thread shutdown waits for their return; a TLS system lookup may also delay it. Manage reconnect attempts at application level and allow the stale session to reach its idle timeout. See [TLS limits](doc:tls#limits).
+
+**Expected result.** Shutdown returns after callbacks complete. A reconnect produces a new session once the peer can accept it; an old closed handle never becomes connected again.
 
 ## OpenSSL is not found {#openssl}
 
-Enable `CYTRANSPORT_BUILD_TLS`, install OpenSSL 3 for the selected architecture and runtime, and
-configure its prefix through `OPENSSL_ROOT_DIR`, `CMAKE_PREFIX_PATH` or a vcpkg toolchain.
-Use a fresh build directory after changing toolchains. Configuration does not fetch dependencies.
+**Check.** Check that `CYTRANSPORT_BUILD_TLS=ON` and that OpenSSL 3 is installed for the selected architecture, compiler and runtime.
+
+**Remedy.** Provide the installation prefix through `OPENSSL_ROOT_DIR`, `CMAKE_PREFIX_PATH` or a vcpkg toolchain. Use a separate build directory after changing toolchains. CMake does not download dependencies. See [enable TLS](doc:build#tls-build).
+
+**Expected result.** Configuration discovers OpenSSL 3 and generates the TLS target; the matching libraries are available when the application links.

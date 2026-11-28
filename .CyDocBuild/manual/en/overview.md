@@ -2,19 +2,24 @@
 id: overview
 title: CyTransport
 description: Choose the contract, a backend and an integration path.
-section: Manual
+section: Start here
 order: 0
-revision: 1
+revision: 2
+previous:
+next: build
 ---
 
-CyTransport is the C++20 transport contract of the CyLink ecosystem. Write application
-protocols against three interfaces, then select an in-memory or network backend in the application.
-The contract is header-only and uses the standard library alone.
+CyTransport is a C++20 library for application developers who need one transport API
+across local tests and network communication. Your protocols depend on a backend, a peer session
+and byte streams. The application chooses which backend implements them.
+
+The header-only contract uses the standard library alone. Loopback connects peers inside one
+process; the optional TLS backend connects reachable peers over TLS 1.3 and TCP using OpenSSL 3.
 
 ## Choose your starting point {#start}
 
 - [Build and integrate](doc:build): CMake targets, optional TLS and installed packages.
-- [Connect two peers](doc:quickstart): protocol handlers, sessions, streams and datagrams.
+- [Run the first exchange](doc:quickstart#example): a short Loopback tutorial, then application wiring.
 - [Understand the contract](doc:contract): callbacks, ownership, backpressure and closing.
 - [Use Loopback](doc:loopback) for local wiring and application protocol tests.
 - [Use TLS over TCP](doc:tls) for authenticated communication with reachable peers.
@@ -23,7 +28,7 @@ The contract is header-only and uses the standard library alone.
 ## Layers {#layers}
 
 ```diagram
-{"type":"flow","title":"Select a backend beneath the same transport contract","nodes":[{"id":"app","label":"Application protocols","x":0,"y":0},{"id":"contract","label":"CyTransport contract","x":240,"y":0},{"id":"backend","label":"Loopback or TLS / TCP","x":480,"y":0}],"edges":[{"from":"app","to":"contract"},{"from":"contract","to":"backend"}]}
+{"type":"flow","title":"Select a backend beneath the same transport contract","nodes":[{"id":"app","label":"Application protocols","x":0,"y":0},{"id":"contract","label":"CyTransport contract","x":240,"y":0},{"id":"backend","label":"Loopback or TLS / TCP","x":480,"y":0}],"edges":[{"from":"app","to":"contract"},{"from":"contract","to":"backend"}],"description":"Application protocols use the same contract. The application supplies either the in-memory or TLS backend."}
 ```
 
 | Target | Purpose | Dependencies |
@@ -40,3 +45,7 @@ the TLS backend the same identity; it does not speak Syncthing's network protoco
 This manual describes **0.1.1, in development**. Interfaces may change between minor versions.
 The project is distributed under the [MIT license](doc:license). The backend-specific limitations
 are described in their respective pages.
+
+```callout
+{"type":"tip","title":"Follow a learning path","body":"Start with [build and integration](doc:build), then [run the Loopback tutorial](doc:quickstart#example) before reading the callback contract. The Previous/Next links follow this route; the tree remains available for direct reference. Search can jump to the relevant heading inside a long page."}
+```
