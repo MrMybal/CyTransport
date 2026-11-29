@@ -6,7 +6,8 @@ namespace cytransport::loopback::detail {
 
 BackendCore::BackendCore(std::shared_ptr<LoopbackHub> hub, const PeerId &localId,
                          const LoopbackOptions &options)
-    : hub_(std::move(hub)), localId_(localId), options_(options), queue_(std::make_shared<DispatchQueue>()) {}
+    : hub_(std::move(hub)), localId_(localId), options_(options), queue_(std::make_shared<DispatchQueue>()),
+      link_{std::make_shared<NetworkSimulator>(options.networkSim), std::make_shared<DelayLine>()} {}
 
 BackendCore::~BackendCore() {
     shutdown();
@@ -161,10 +162,10 @@ void BackendCore::completeConnect(const PeerId &peer, const ConnectCallback &cal
             if (!remote) {
                 error = TransportError::PeerUnreachable;
             } else {
-                session =
-                    std::make_shared<LoopbackSession>(localId_, peer, weak_from_this(), queue_, options_);
+                session = std::make_shared<LoopbackSession>(localId_, peer, weak_from_this(), queue_,
+                                                            options_, link_);
                 remoteSession = std::make_shared<LoopbackSession>(peer, localId_, remote, remote->queue_,
-                                                                  remote->options_);
+                                                                  remote->options_, remote->link_);
                 LoopbackSession::link(session, remoteSession);
                 {
                     // insert_or_assign: a session that is still closing may occupy the slot.
@@ -246,6 +247,9 @@ void BackendCore::shutdown() {
         session->closeBoth(TransportError::ShuttingDown);
     }
     sessions.clear();
+
+    // Traffic still on the simulated network is dropped, as by a link that went down.
+    link_.delay->stop();
 
     // The dispatch thread runs everything that is queued, then exits.
     queue_->requestStop();

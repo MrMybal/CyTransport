@@ -26,6 +26,13 @@ struct LinkCounters {
     std::atomic<std::uint64_t> datagramsLost{0};
 };
 
+/// The simulated network a backend sends through (NetworkSimConfig), shared by its sessions and
+/// streams. The delay line runs the delayed deliveries.
+struct SimLink {
+    std::shared_ptr<NetworkSimulator> simulator;
+    std::shared_ptr<DelayLine> delay;
+};
+
 /// One endpoint of an in-memory stream. Two endpoints are linked to each other; sending on one
 /// appends to the inbox of the other.
 ///
@@ -36,7 +43,7 @@ class LoopbackStream final : public IStream, public std::enable_shared_from_this
 public:
     LoopbackStream(std::string_view protocolId, StreamPriority priority,
                    std::weak_ptr<LoopbackSession> session, std::shared_ptr<DispatchQueue> queue,
-                   std::shared_ptr<LinkCounters> counters, std::size_t receiveWindow);
+                   std::shared_ptr<LinkCounters> counters, std::size_t receiveWindow, SimLink link);
 
     /// Links two freshly created endpoints. Must be called before either is shared with another
     /// thread; `peer_` is immutable afterwards.
@@ -67,6 +74,25 @@ private:
     /// Receiving half of the peer's send(). Runs on the sender's thread.
     Status receive(std::span<const std::uint8_t> data);
 
+    /// Simulated network: the peer's send() books `size` bytes of the window now...
+    Status reserve(std::size_t size);
+    /// ...and the bytes arrive later, on the delay line.
+    void deliverReserved(std::span<const std::uint8_t> data);
+
+    /// Sends through the simulated network. Called with `mutex_` not held.
+    Status sendSimulated(const std::shared_ptr<LoopbackStream> &peer, std::span<const std::uint8_t> data);
+
+    /// True when the simulated network still carries traffic of this stream, which later traffic
+    /// must not overtake. Requires `mutex_`.
+    [[nodiscard]] bool pipelineBusyLocked() const noexcept { return pendingDeliveries_ > 0; }
+
+    /// A delivery this stream scheduled on the delay line has run.
+    void deliveryDone();
+
+    /// Next arrival time on the simulated network, after everything this stream has sent.
+    /// Requires `mutex_`.
+    [[nodiscard]] DelayLine::Clock::time_point nextArrivalLocked(std::size_t size);
+
     void closeLocal(TransportError reason, bool abortive);
 
     /// Runs on the dispatch thread: delivers one batch of data, or onClosed.
@@ -86,11 +112,15 @@ private:
     const std::shared_ptr<DispatchQueue> queue_;
     const std::shared_ptr<LinkCounters> counters_;
     const std::size_t receiveWindow_;
+    const SimLink link_;
     std::weak_ptr<LoopbackStream> peer_; // set once by link()
 
     mutable std::mutex mutex_;
     std::shared_ptr<const StreamCallbacks> callbacks_;
     std::vector<std::uint8_t> inbox_; // bytes received, not yet handed to onData
+    std::size_t reserved_{0};         // bytes of the peer on the simulated network, booked in the window
+    DelayLine::Clock::time_point lastArrival_{}; // of the latest traffic sent through the simulator
+    std::size_t pendingDeliveries_{0};           // scheduled on the delay line, not yet run
     bool readEnabled_{true};
     bool writerBlocked_{false};   // the peer's send() hit BufferFull on our inbox
     bool drainScheduled_{false};  // a drain task is queued or running

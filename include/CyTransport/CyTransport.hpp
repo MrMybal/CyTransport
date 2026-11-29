@@ -32,6 +32,7 @@
 #include <CyTransport/IPeerSession.hpp>
 #include <CyTransport/IStream.hpp>
 #include <CyTransport/ITransportBackend.hpp>
+#include <CyTransport/NetworkSim.hpp>
 #include <CyTransport/Result.hpp>
 #include <CyTransport/Types.hpp>
 #include <CyTransport/Version.hpp>

@@ -15,9 +15,9 @@ constexpr std::size_t kDatagramHeaderSize = 1 + sizeof(std::uint32_t);
 
 LoopbackSession::LoopbackSession(const PeerId &localId, const PeerId &remoteId,
                                  std::weak_ptr<BackendCore> backend, std::shared_ptr<DispatchQueue> queue,
-                                 const LoopbackOptions &options)
+                                 const LoopbackOptions &options, SimLink link)
     : localId_(localId), remoteId_(remoteId), backend_(std::move(backend)), queue_(std::move(queue)),
-      options_(options), counters_(std::make_shared<LinkCounters>()) {}
+      options_(options), counters_(std::make_shared<LinkCounters>()), link_(std::move(link)) {}
 
 void LoopbackSession::link(const std::shared_ptr<LoopbackSession> &a,
                            const std::shared_ptr<LoopbackSession> &b) noexcept {
@@ -58,9 +58,9 @@ Result<std::shared_ptr<IStream>> LoopbackSession::openStream(std::string_view pr
 
     // Both endpoints exist and are linked before either becomes visible to another thread.
     auto local = std::make_shared<LoopbackStream>(protocolId, priority, weak_from_this(), queue_, counters_,
-                                                  options_.streamReceiveWindow);
+                                                  options_.streamReceiveWindow, link_);
     auto remote = std::make_shared<LoopbackStream>(protocolId, priority, peer, peer->queue_, peer->counters_,
-                                                   peer->options_.streamReceiveWindow);
+                                                   peer->options_.streamReceiveWindow, peer->link_);
     LoopbackStream::link(local, remote);
 
     if (!adoptStream(local)) {
@@ -124,6 +124,10 @@ Status LoopbackSession::sendDatagram(std::uint8_t channelId, std::span<const std
         return TransportError::Disconnected;
     }
     counters_->datagramsSent.fetch_add(1, std::memory_order_relaxed);
+    if (link_.simulator->active()) {
+        sendSimulatedDatagram(peer, channelId, payload);
+        return {};
+    }
     if (peer->enqueueDatagram(channelId, payload)) {
         counters_->bytesSent.fetch_add(payload.size(), std::memory_order_relaxed);
     } else {
@@ -131,6 +135,34 @@ Status LoopbackSession::sendDatagram(std::uint8_t channelId, std::span<const std
         counters_->datagramsLost.fetch_add(1, std::memory_order_relaxed);
     }
     return {};
+}
+
+void LoopbackSession::sendSimulatedDatagram(const std::shared_ptr<LoopbackSession> &peer,
+                                            std::uint8_t channelId, std::span<const std::uint8_t> payload) {
+    const NetworkSimulator::Plan plan =
+        link_.simulator->planDatagram(payload.size() + kDatagramHeaderSize, NetworkSimulator::Clock::now());
+    if (plan.copies == 0) {
+        counters_->datagramsLost.fetch_add(1, std::memory_order_relaxed); // lost on the simulated link
+        return;
+    }
+    const auto bytes = std::make_shared<const std::vector<std::uint8_t>>(payload.begin(), payload.end());
+    for (std::size_t copy = 0; copy < plan.copies; ++copy) {
+        const bool counted = copy == 0; // a duplicate is not a datagram the sender sent
+        auto deliver = [weak = std::weak_ptr<LoopbackSession>(peer), counters = counters_, bytes, channelId,
+                        counted] {
+            const std::shared_ptr<LoopbackSession> target = weak.lock();
+            if (target && target->enqueueDatagram(channelId, *bytes)) {
+                if (counted) {
+                    counters->bytesSent.fetch_add(bytes->size(), std::memory_order_relaxed);
+                }
+            } else if (counted) {
+                counters->datagramsLost.fetch_add(1, std::memory_order_relaxed);
+            }
+        };
+        if (!link_.delay->schedule(plan.at[copy], deliver)) {
+            deliver(); // the backend is shutting down: no delay any more
+        }
+    }
 }
 
 bool LoopbackSession::enqueueDatagram(std::uint8_t channelId, std::span<const std::uint8_t> payload) {

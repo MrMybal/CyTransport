@@ -35,17 +35,95 @@ bibliothèque standard.
 | --- | --- | --- |
 | `CyTransport::CyTransport` | Interfaces et types valeur header-only | Bibliothèque standard C++20 |
 | `CyTransport::Loopback` | Transport en mémoire pour les connexions locales et tests de protocoles | Contrat, threads |
+| `CyTransport::Udp` | Transport UDP temps réel : datagrammes sans blocage en tête de ligne, flux fiables, chiffrement intégré, traversée de NAT et relais | Contrat, threads, sockets du système |
+| `CyTransport::Channels` | Canaux de messages sur n'importe quel backend : non fiable, séquencé, fiable ordonné, fiable non ordonné | Contrat |
 | `CyTransport::Tls` | Transport TLS 1.3 sur TCP, optionnel | Contrat, OpenSSL 3, threads |
 
 - Multiplexer des flux fiables avec identifiants de protocole, priorités et contrôle de flux.
 - Gérer les envois en tout ou rien avec `BufferFull` et `onWritable`.
 - Partager une session entre utilisateurs de datagrammes grâce aux gestionnaires par canal.
-- Choisir Loopback sans sockets, ou TLS avec épinglage de l'empreinte du certificat.
-- Réutiliser une paire certificat/clé Syncthing pour conserver la même identité de pair.
+- Choisir Loopback sans sockets, UDP pour le temps réel, ou TLS avec épinglage du certificat.
+- Envoyer chaque datagramme UDP dans son propre paquet, jamais retardé par les retransmissions
+  des flux.
+- Authentifier les pairs UDP par leur clé X25519 avec la poignée de main Noise IK, un cookie
+  anti-usurpation sans état et ChaCha20-Poly1305, en C++20 portable et sans OpenSSL.
+- Mesurer de vraies métriques de lien en UDP : RTT lissé, gigue, taux de perte et bande passante
+  estimée.
+- Simuler à chaud des conditions WAN sur Loopback et UDP : latence, gigue, perte, duplication,
+  réordonnancement et plafond de débit, avec une graine déterministe.
+- Envoyer des datagrammes UDP jusqu'à 64 Kio : plus grands qu'un paquet, ils sont fragmentés et
+  arrivent entiers.
+- Joindre des pairs derrière des NAT via un serveur de rendezvous : introductions, perçage de NAT
+  (hole punching) et relais chiffré de bout en bout quand aucun chemin direct ne s'ouvre.
+- Choisir un mode de livraison par canal de messages, comme les moteurs de jeu, sur tout backend.
+- Réutiliser une paire certificat/clé Syncthing pour conserver la même identité de pair en TLS.
 
-Les datagrammes TLS sont tramés dans TCP et subissent son blocage en tête de ligne. Le backend
-TLS ne fournit ni traversée de NAT ni relais. Les backends QUIC et tunnels Syncthing sont des
+Les datagrammes TLS sont tramés dans TCP et subissent son blocage en tête de ligne ; utilisez
+`CyTransport::Udp` pour les charges temps réel. Les backends QUIC et tunnels Syncthing sont des
 projets distincts.
+
+## UDP temps réel et simulation réseau
+
+`CyTransport::Udp` est compilé par défaut (`CYTRANSPORT_BUILD_UDP`) et ne demande que les sockets
+du système : Winsock 2 sous Windows, sockets BSD sous Linux, macOS et Android, IPv4 et IPv6 en
+double pile.
+
+```cpp
+#include <CyTransport/Udp/UdpBackend.hpp>
+
+using namespace cytransport;
+
+udp::UdpOptions options;
+options.identity = udp::generateUdpIdentity().value(); // conservez les 32 octets pour garder le PeerId
+// Un ping de 120 ms avec 5 % de perte, appliqué à ce qu'envoie ce backend (configurez les deux pairs) :
+options.networkSim = {.enabled = true, .latencyMs = 60, .jitterMs = 5, .packetLossRatio = 0.05};
+std::shared_ptr<udp::UdpBackend> backend = udp::createUdpBackend(options).value();
+backend->listen("[::]:7777");
+backend->connect({.peer = serverId, .address = "203.0.113.7:7777"}, onConnected);
+backend->setNetworkSim({}); // retour au réseau réel, à chaud
+```
+
+Le même `NetworkSimConfig` pilote `CyTransport::Loopback` via `LoopbackOptions::networkSim` et
+`loopback::setLoopbackNetworkSim()`. La [spécification du protocole UDP](docs/UdpWireProtocol.md)
+décrit les paquets, la poignée de main, la récupération des pertes, la fragmentation et les
+règles du rendezvous.
+
+Les pairs derrière des NAT s'enregistrent auprès d'un serveur de rendezvous, un backend ordinaire
+doté d'une adresse publique, puis se connectent entre eux par leur seul PeerId :
+
+```cpp
+udp::UdpOptions server;                          // sur une machine publique
+server.identity = serverIdentity;
+server.rendezvousServer = true;                  // introduit et relaie, sans pouvoir lire le trafic
+
+udp::UdpOptions player;                          // sur la machine de chaque joueur
+player.identity = playerIdentity;
+player.rendezvousPeer = serverId;
+player.rendezvousAddress = "203.0.113.7:7777";
+player.relayPolicy = udp::RelayPolicy::Fallback; // direct quand le perçage de NAT réussit
+player.maxDatagramSize = 16 * 1024;              // snapshots plus grands qu'un paquet : fragmentés
+auto backend = udp::createUdpBackend(player).value();
+backend->connect({.peer = friendId}, onConnected); // sans adresse : trouvé via le serveur
+```
+
+`CyTransport::Channels` ajoute, au-dessus de toute session, des canaux de messages avec les quatre
+modes de livraison du réseau de jeu :
+
+```cpp
+#include <CyTransport/Channels/MessageHub.hpp>
+
+channels::MessageHubOptions hubOptions;
+hubOptions.channels = {{1, channels::Delivery::UnreliableSequenced}, // positions : le plus récent gagne
+                       {2, channels::Delivery::ReliableOrdered},     // événements de jeu, chat
+                       {3, channels::Delivery::ReliableUnordered}};  // morceaux de ressources
+auto hub = channels::MessageHub::create(backend, hubOptions, onMessage).value();
+hub->send(session, 1, snapshot);
+```
+
+`CyTransportUdpBench` (compilé avec les exemples) mesure le débit utile, le ping et les métriques
+de lien entre deux machines réelles : `CyTransportUdpBench server` sur l'une,
+`CyTransportUdpBench client <adresse> <peer-id>` sur l'autre, éventuellement avec des conditions
+simulées par-dessus.
 
 ## Manuel
 
@@ -61,12 +139,14 @@ ne demande ni serveur ni Node.js.
 ## Installation
 
 CyTransport est actuellement distribué sous forme de sources. Utilisez un compilateur C++20
-et CMake 3.24 ou plus récent. Le contrat et Loopback ne demandent aucune bibliothèque externe.
-Installez OpenSSL 3 séparément pour activer TLS ; la configuration CMake ne télécharge pas
-les dépendances.
+et CMake 3.24 ou plus récent. Le contrat, Loopback et UDP ne demandent aucune bibliothèque
+externe. Installez OpenSSL 3 séparément pour activer TLS ; la configuration CMake ne télécharge
+pas les dépendances.
 
-Windows prend en charge les deux backends. GCC/Clang sous Linux couvrent le contrat et Loopback ;
-le périmètre de compilation TLS actuel est Windows. Consultez le
+Windows prend en charge tous les backends. Linux (GCC 13) et un appareil Android 14 exécutent les
+suites de tests du contrat, de Loopback, d'UDP et de Channels ; TLS est couvert sous Windows. Un
+workflow CI compile et teste Linux GCC et Clang, macOS et Windows. Les détails sont dans le
+périmètre des plateformes. Consultez le
 [périmètre des plateformes](VERSION.fr.md#plateformes) pour les limites Android et macOS.
 
 ## Sources, compilation et intégration
@@ -92,12 +172,16 @@ TLS reste désactivé par défaut. Liez uniquement les composants utilisés par 
 add_subdirectory(external/CyTransport)
 target_link_libraries(myapp PRIVATE CyTransport::CyTransport)
 target_link_libraries(myapp PRIVATE CyTransport::Loopback)
+target_link_libraries(myapp PRIVATE CyTransport::Udp)
+target_link_libraries(myapp PRIVATE CyTransport::Channels)
 # Avec CYTRANSPORT_BUILD_TLS=ON :
 # target_link_libraries(myapp PRIVATE CyTransport::Tls)
 ```
 
 Incluez `<CyTransport/CyTransport.hpp>` pour les interfaces communes. Les headers de backends
-sont dans `CyTransport/Loopback/` et `CyTransport/Tls/`. Le manuel décrit
+sont dans `CyTransport/Loopback/`, `CyTransport/Udp/`, `CyTransport/Channels/` et
+`CyTransport/Tls/`. Un paquet installé les expose par
+`find_package(CyTransport CONFIG REQUIRED COMPONENTS Loopback Udp Channels)`. Le manuel décrit
 [l'installation et les exports de paquet](Documentation/Documentation.html#/fr/build),
 [le tutoriel du premier échange](Documentation/Documentation.html#/fr/quickstart/example) et
 [les durées de vie des callbacks](Documentation/Documentation.html#/fr/contract/lifetime).
@@ -124,6 +208,7 @@ pas un remplacement des notices intégrales.
 
 - [Manuel anglais](Documentation/Documentation.html#/en/overview) · [Manuel français](Documentation/Documentation.html#/fr/overview)
 - [Notes de version et limites](VERSION.fr.md)
+- [Spécification du protocole UDP](docs/UdpWireProtocol.md)
 - [Spécification du protocole TLS](docs/TlsWireProtocol.md)
 - [Dépôt des sources](https://github.com/MrMybal/CyTransport)
 - [Suivi des problèmes](https://github.com/MrMybal/CyTransport/issues)

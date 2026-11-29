@@ -27,7 +27,7 @@ class BackendCore;
 class LoopbackSession final : public IPeerSession, public std::enable_shared_from_this<LoopbackSession> {
 public:
     LoopbackSession(const PeerId &localId, const PeerId &remoteId, std::weak_ptr<BackendCore> backend,
-                    std::shared_ptr<DispatchQueue> queue, const LoopbackOptions &options);
+                    std::shared_ptr<DispatchQueue> queue, const LoopbackOptions &options, SimLink link);
 
     /// Links two freshly created endpoints. Must be called before either is shared with another
     /// thread; `peer_` is immutable afterwards.
@@ -64,6 +64,10 @@ private:
     /// Runs on the dispatch thread: hands an incoming stream to its protocol handler.
     void acceptStream(const std::shared_ptr<LoopbackStream> &stream);
 
+    /// Sends a datagram through the simulated network.
+    void sendSimulatedDatagram(const std::shared_ptr<LoopbackSession> &peer, std::uint8_t channelId,
+                               std::span<const std::uint8_t> payload);
+
     /// Receiving half of the peer's sendDatagram(). Returns false when the datagram was dropped.
     bool enqueueDatagram(std::uint8_t channelId, std::span<const std::uint8_t> payload);
 
@@ -76,6 +80,7 @@ private:
     const std::shared_ptr<DispatchQueue> queue_;
     const LoopbackOptions options_;
     const std::shared_ptr<LinkCounters> counters_;
+    const SimLink link_;
     std::weak_ptr<LoopbackSession> peer_; // set once by link()
 
     mutable std::mutex mutex_;

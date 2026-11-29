@@ -10,10 +10,14 @@
 #include <CyTransport/CyTransport.hpp>
 #include <CyTransport/Loopback/LoopbackBackend.hpp>
 
+#include <array>
+#include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -621,4 +625,245 @@ CYT_TEST(a_session_without_datagram_support_says_so) {
     const std::shared_ptr<IPeerSession> session = pair.connect();
     CYT_CHECK(session->maxDatagramSize() == 0);
     CYT_CHECK(session->sendDatagram(1, asBytes("x")).error() == TransportError::NotSupported);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Network simulation
+// ---------------------------------------------------------------------------------------------------
+
+namespace {
+
+using SteadyClock = std::chrono::steady_clock;
+
+/// Sends `count` numbered datagrams from alice to bob under `conditions` and returns, in arrival
+/// order, the sequence number and one-way delay in milliseconds of each delivery (duplicates
+/// included).
+std::vector<std::pair<int, double>> runDatagramScenario(const NetworkSimConfig &conditions, int count) {
+    Monitor monitor;
+    std::vector<std::pair<int, double>> arrivals;
+    bool markerSeen = false;
+    LoopbackOptions aliceOptions;
+    aliceOptions.networkSim = conditions;
+    Pair pair(aliceOptions, {});
+    const std::shared_ptr<IPeerSession> session = pair.connect();
+    const std::shared_ptr<IPeerSession> bobSide = pair.bob->findSession(pair.aliceId);
+    CYT_REQUIRE(bobSide != nullptr);
+    const SteadyClock::time_point origin = SteadyClock::now();
+    bobSide->setDatagramHandler(1, [&](std::uint8_t, std::span<const std::uint8_t> payload) {
+        int sequence = 0;
+        std::int64_t sentAt = 0;
+        std::memcpy(&sequence, payload.data(), sizeof(sequence));
+        std::memcpy(&sentAt, payload.data() + sizeof(sequence), sizeof(sentAt));
+        const double delayMs =
+            std::chrono::duration<double, std::milli>(SteadyClock::now() - origin).count() -
+            static_cast<double>(sentAt) / 1000.0;
+        monitor.update([&] { arrivals.emplace_back(sequence, delayMs); });
+    });
+    bobSide->setDatagramHandler(
+        2, [&](std::uint8_t, std::span<const std::uint8_t>) { monitor.update([&] { markerSeen = true; }); });
+    for (int i = 0; i < count; ++i) {
+        std::array<std::uint8_t, sizeof(int) + sizeof(std::int64_t)> payload{};
+        const std::int64_t sentAt =
+            std::chrono::duration_cast<std::chrono::microseconds>(SteadyClock::now() - origin).count();
+        std::memcpy(payload.data(), &i, sizeof(i));
+        std::memcpy(payload.data() + sizeof(i), &sentAt, sizeof(sentAt));
+        CYT_CHECK(session->sendDatagram(1, payload));
+    }
+    // Turn the simulation off and wait past the worst delay: the marker then arrives last.
+    CYT_REQUIRE(setLoopbackNetworkSim(*pair.alice, NetworkSimConfig{}));
+    const auto worst = static_cast<int>(conditions.latencyMs + 3 * conditions.jitterMs) + 150;
+    std::this_thread::sleep_for(std::chrono::milliseconds{worst});
+    CYT_REQUIRE(session->sendDatagram(2, asBytes("marker")));
+    CYT_REQUIRE(monitor.waitFor([&] { return markerSeen; }));
+    return monitor.read([&] { return arrivals; });
+}
+
+} // namespace
+
+CYT_TEST(network_sim_delays_and_drops_datagrams_deterministically) {
+    NetworkSimConfig conditions;
+    conditions.enabled = true;
+    conditions.latencyMs = 40;
+    conditions.packetLossRatio = 0.3;
+    conditions.seed = 1234;
+
+    const auto first = runDatagramScenario(conditions, 200);
+    const auto second = runDatagramScenario(conditions, 200);
+
+    // About 30 % are lost, the same ones on both runs.
+    CYT_CHECK(first.size() > 110 && first.size() < 170);
+    CYT_REQUIRE(first.size() == second.size());
+    for (std::size_t i = 0; i < first.size(); ++i) {
+        CYT_CHECK(first[i].first == second[i].first);
+    }
+    // Nothing arrives before the simulated latency; without jitter nothing is reordered.
+    for (std::size_t i = 0; i < first.size(); ++i) {
+        CYT_CHECK(first[i].second >= 39.0);
+        if (i > 0) {
+            CYT_CHECK(first[i].first > first[i - 1].first);
+        }
+    }
+    // Another seed loses other datagrams.
+    conditions.seed = 99;
+    const auto third = runDatagramScenario(conditions, 200);
+    bool differs = third.size() != first.size();
+    for (std::size_t i = 0; !differs && i < first.size(); ++i) {
+        differs = first[i].first != third[i].first;
+    }
+    CYT_CHECK(differs);
+}
+
+CYT_TEST(network_sim_duplicates_and_reorders_datagrams) {
+    NetworkSimConfig conditions;
+    conditions.enabled = true;
+    conditions.latencyMs = 5;
+    conditions.duplicateRatio = 1.0;
+    const auto duplicated = runDatagramScenario(conditions, 50);
+    CYT_CHECK(duplicated.size() == 100); // every datagram twice
+
+    conditions.duplicateRatio = 0.0;
+    conditions.reorderRatio = 0.5;
+    const auto reordered = runDatagramScenario(conditions, 100);
+    CYT_CHECK(reordered.size() == 100);
+    int inversions = 0;
+    for (std::size_t i = 1; i < reordered.size(); ++i) {
+        inversions += reordered[i].first < reordered[i - 1].first ? 1 : 0;
+    }
+    CYT_CHECK(inversions > 5);
+}
+
+CYT_TEST(network_sim_keeps_streams_reliable_and_ordered) {
+    Monitor monitor;
+    std::string received;
+    bool closed = false;
+    bool writable = false;
+    TransportError reason = TransportError::InternalError;
+    LoopbackOptions aliceOptions;
+    aliceOptions.networkSim.enabled = true;
+    aliceOptions.networkSim.latencyMs = 30;
+    aliceOptions.networkSim.jitterMs = 10;
+    aliceOptions.networkSim.packetLossRatio = 0.2;
+    LoopbackOptions bobOptions;
+    bobOptions.streamReceiveWindow = 16 * 1024;
+    Pair pair(aliceOptions, bobOptions);
+    CYT_REQUIRE(pair.bob->registerProtocolHandler(
+        kSink, [&](const std::shared_ptr<IPeerSession> &, const std::shared_ptr<IStream> &stream) {
+            StreamCallbacks callbacks;
+            callbacks.onData = [&](std::span<const std::uint8_t> data) {
+                monitor.update([&] { received.append(asStringView(data)); });
+            };
+            callbacks.onClosed = [&](TransportError why) {
+                monitor.update([&] {
+                    closed = true;
+                    reason = why;
+                });
+            };
+            stream->setCallbacks(std::move(callbacks));
+        }));
+
+    const std::shared_ptr<IPeerSession> session = pair.connect();
+    Result<std::shared_ptr<IStream>> opened = session->openStream(kSink);
+    CYT_REQUIRE(opened);
+    const std::shared_ptr<IStream> stream = *opened;
+    StreamCallbacks callbacks;
+    callbacks.onWritable = [&] { monitor.update([&] { writable = true; }); };
+    stream->setCallbacks(std::move(callbacks));
+
+    const SteadyClock::time_point start = SteadyClock::now();
+    std::string expected;
+    for (int i = 0; i < 100; ++i) {
+        const std::string chunk(2000, static_cast<char>('A' + i % 26));
+        Status status = stream->send(asBytes(chunk));
+        while (!status) {
+            CYT_REQUIRE(status.error() == TransportError::BufferFull); // bytes in flight count in the window
+            CYT_REQUIRE(monitor.waitFor([&] { return writable; }));
+            monitor.update([&] { writable = false; });
+            status = stream->send(asBytes(chunk));
+        }
+        expected += chunk;
+    }
+    stream->close();
+
+    // Every byte, in order, then the graceful close behind them.
+    CYT_REQUIRE(monitor.waitFor([&] { return closed; }, std::chrono::seconds{30}));
+    CYT_CHECK(reason == TransportError::None);
+    CYT_CHECK(monitor.read([&] { return received; }) == expected);
+    CYT_CHECK(SteadyClock::now() - start >= std::chrono::milliseconds{20});
+}
+
+CYT_TEST(network_sim_can_be_changed_at_run_time) {
+    Monitor monitor;
+    int received = 0;
+    LoopbackOptions aliceOptions;
+    aliceOptions.networkSim.enabled = true;
+    aliceOptions.networkSim.packetLossRatio = 1.0; // a dead link
+    Pair pair(aliceOptions, {});
+    const std::shared_ptr<IPeerSession> session = pair.connect();
+    const std::shared_ptr<IPeerSession> bobSide = pair.bob->findSession(pair.aliceId);
+    CYT_REQUIRE(bobSide != nullptr);
+    bobSide->setDatagramHandler(
+        1, [&](std::uint8_t, std::span<const std::uint8_t>) { monitor.update([&] { ++received; }); });
+
+    for (int i = 0; i < 20; ++i) {
+        CYT_CHECK(session->sendDatagram(1, asBytes("lost")));
+    }
+    CYT_CHECK(session->metrics().packetLossRatio == 1.0);
+
+    // Healing the link takes effect at once.
+    CYT_REQUIRE(setLoopbackNetworkSim(*pair.alice, NetworkSimConfig{}));
+    CYT_CHECK(session->sendDatagram(1, asBytes("delivered")));
+    CYT_REQUIRE(monitor.waitFor([&] { return received == 1; }));
+    std::this_thread::sleep_for(std::chrono::milliseconds{20});
+    CYT_CHECK(monitor.read([&] { return received; }) == 1);
+
+    // Only loopback backends accept the call.
+    struct NotLoopback final : ITransportBackend {
+        std::string_view name() const noexcept override { return "fake"; }
+        PeerId localPeerId() const noexcept override { return {}; }
+        Status registerProtocolHandler(std::string_view, ProtocolHandler) override { return {}; }
+        void unregisterProtocolHandler(std::string_view) override {}
+        void addSessionObserver(std::weak_ptr<ISessionObserver>) override {}
+        Status listen(std::string_view) override { return {}; }
+        void stopListening() override {}
+        Status connect(const ConnectOptions &, ConnectCallback) override { return {}; }
+        std::shared_ptr<IPeerSession> findSession(const PeerId &) const override { return nullptr; }
+        void shutdown() override {}
+    } fake;
+    CYT_CHECK(setLoopbackNetworkSim(fake, NetworkSimConfig{}).error() == TransportError::InvalidArgument);
+}
+
+CYT_TEST(network_sim_turned_off_mid_transfer_keeps_the_stream_in_order) {
+    Monitor monitor;
+    std::string received;
+    bool closed = false;
+    LoopbackOptions aliceOptions;
+    aliceOptions.networkSim.enabled = true;
+    aliceOptions.networkSim.latencyMs = 40;
+    aliceOptions.networkSim.jitterMs = 10;
+    Pair pair(aliceOptions, {});
+    CYT_REQUIRE(pair.bob->registerProtocolHandler(
+        kSink, [&](const std::shared_ptr<IPeerSession> &, const std::shared_ptr<IStream> &stream) {
+            StreamCallbacks callbacks;
+            callbacks.onData = [&](std::span<const std::uint8_t> data) {
+                monitor.update([&] { received.append(asStringView(data)); });
+            };
+            callbacks.onClosed = [&](TransportError) { monitor.update([&] { closed = true; }); };
+            stream->setCallbacks(std::move(callbacks));
+        }));
+    const std::shared_ptr<IPeerSession> session = pair.connect();
+    Result<std::shared_ptr<IStream>> opened = session->openStream(kSink);
+    CYT_REQUIRE(opened);
+    std::string expected;
+    for (int i = 0; i < 40; ++i) {
+        const std::string chunk = "<" + std::to_string(i) + ">";
+        if (i == 20) {
+            // Delayed chunks are still on their way: what follows must not overtake them.
+            CYT_REQUIRE(setLoopbackNetworkSim(*pair.alice, NetworkSimConfig{}));
+        }
+        CYT_REQUIRE((*opened)->send(asBytes(chunk)));
+        expected += chunk;
+    }
+    (*opened)->close();
+    CYT_REQUIRE(monitor.waitFor([&] { return closed; }));
+    CYT_CHECK(monitor.read([&] { return received; }) == expected);
 }

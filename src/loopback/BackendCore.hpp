@@ -50,6 +50,8 @@ public:
 
     [[nodiscard]] const PeerId &localPeerId() const noexcept { return localId_; }
 
+    void setNetworkSim(const NetworkSimConfig &config) { link_.simulator->configure(config); }
+
     Status registerProtocolHandler(std::string_view protocolId, ProtocolHandler handler);
     void unregisterProtocolHandler(std::string_view protocolId);
     void addSessionObserver(std::weak_ptr<ISessionObserver> observer);
@@ -81,6 +83,7 @@ private:
     const PeerId localId_;
     const LoopbackOptions options_;
     const std::shared_ptr<DispatchQueue> queue_;
+    const SimLink link_;
 
     std::atomic<bool> shutdownStarted_{false};
 

@@ -9,3 +9,13 @@ if(TARGET CyTransportTls)
     target_link_libraries(CyTransportTlsIdentity PRIVATE CyTransport::Tls)
     cytransport_set_warnings(CyTransportTlsIdentity)
 endif()
+
+if(TARGET CyTransportUdp)
+    add_executable(CyTransportUdpGameDemo udp_game_demo.cpp)
+    target_link_libraries(CyTransportUdpGameDemo PRIVATE CyTransport::Udp)
+    cytransport_set_warnings(CyTransportUdpGameDemo)
+
+    add_executable(CyTransportUdpBench udp_bench.cpp)
+    target_link_libraries(CyTransportUdpBench PRIVATE CyTransport::Udp)
+    cytransport_set_warnings(CyTransportUdpBench)
+endif()

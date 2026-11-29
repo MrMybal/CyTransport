@@ -42,6 +42,8 @@ public:
 
     void shutdown() override { core_->shutdown(); }
 
+    void setNetworkSim(const NetworkSimConfig &config) { core_->setNetworkSim(config); }
+
 private:
     const std::shared_ptr<detail::BackendCore> core_;
 };
@@ -62,6 +64,15 @@ std::shared_ptr<ITransportBackend> createLoopbackBackend(std::shared_ptr<Loopbac
     auto core = std::make_shared<detail::BackendCore>(std::move(hub), localId, options);
     core->start();
     return std::make_shared<LoopbackBackend>(std::move(core));
+}
+
+Status setLoopbackNetworkSim(ITransportBackend &backend, const NetworkSimConfig &config) {
+    auto *loopback = dynamic_cast<LoopbackBackend *>(&backend);
+    if (loopback == nullptr) {
+        return TransportError::InvalidArgument;
+    }
+    loopback->setNetworkSim(config);
+    return {};
 }
 
 PeerId makeLoopbackPeerId(std::string_view label) noexcept {

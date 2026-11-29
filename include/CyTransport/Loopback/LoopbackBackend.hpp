@@ -9,10 +9,14 @@
 /// priority-ordered delivery. Code that behaves correctly on it relies only on what the contract
 /// guarantees.
 ///
-/// Each backend owns one dispatch thread, on which all of its callbacks run.
+/// Each backend owns one dispatch thread, on which all of its callbacks run. A backend whose network
+/// simulator is active (LoopbackOptions::networkSim) also runs a timer thread that delivers the
+/// delayed traffic; it runs no application code.
 
 #include <CyTransport/ITransportBackend.hpp>
 #include <CyTransport/Loopback/Export.hpp>
+#include <CyTransport/NetworkSim.hpp>
+#include <CyTransport/Result.hpp>
 #include <CyTransport/Types.hpp>
 
 #include <cstddef>
@@ -35,6 +39,11 @@ struct LoopbackOptions {
     /// Number of received datagrams a session queues before dropping new ones. Drops are silent for
     /// the sender, as on a real network, and are reported by its LinkMetrics::packetLossRatio.
     std::size_t datagramQueueCapacity = 256;
+
+    /// Network conditions applied to what this backend sends: latency, jitter, loss, duplication and
+    /// reordering of datagrams, delay of stream writes. Disabled by default. Change it at run time
+    /// with setLoopbackNetworkSim().
+    NetworkSimConfig networkSim{};
 };
 
 /// The in-memory "network" that loopback backends are attached to. Opaque: create one with
@@ -56,6 +65,13 @@ class LoopbackHub;
 [[nodiscard]] CYTRANSPORT_LOOPBACK_API std::shared_ptr<ITransportBackend>
 createLoopbackBackend(std::shared_ptr<LoopbackHub> hub, const PeerId &localId,
                       const LoopbackOptions &options = {});
+
+/// Replaces the network conditions of a loopback backend at run time. Traffic already in flight
+/// keeps the conditions it was sent under.
+///
+/// @return success, or InvalidArgument when `backend` was not created by createLoopbackBackend().
+CYTRANSPORT_LOOPBACK_API Status setLoopbackNetworkSim(ITransportBackend &backend,
+                                                      const NetworkSimConfig &config);
 
 /// Derives a stable, non-null PeerId from a label such as "alice". For tests and examples only: the
 /// result is not a cryptographic identity.

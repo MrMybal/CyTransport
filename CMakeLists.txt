@@ -24,6 +24,8 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # ---------------------------------------------------------------------------------------------------
 option(CYTRANSPORT_BUILD_LOOPBACK "Build the in-memory backend CyTransport::Loopback" ON)
 option(CYTRANSPORT_BUILD_TLS "Build the TLS 1.3 over TCP backend CyTransport::Tls (requires OpenSSL 3)" OFF)
+option(CYTRANSPORT_BUILD_UDP "Build the real-time UDP backend CyTransport::Udp" ON)
+option(CYTRANSPORT_BUILD_CHANNELS "Build the message channels CyTransport::Channels" ON)
 option(CYTRANSPORT_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(CYTRANSPORT_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(CYTRANSPORT_INSTALL "Generate the install and find_package(CyTransport) rules" ${PROJECT_IS_TOP_LEVEL})
@@ -53,6 +55,7 @@ target_sources(CyTransport INTERFACE
         include/CyTransport/IPeerSession.hpp
         include/CyTransport/IStream.hpp
         include/CyTransport/ITransportBackend.hpp
+        include/CyTransport/NetworkSim.hpp
         include/CyTransport/Result.hpp
         include/CyTransport/Types.hpp
         include/CyTransport/Version.hpp)
@@ -67,6 +70,7 @@ if(CYTRANSPORT_BUILD_LOOPBACK)
         src/loopback/BackendCore.cpp
         src/loopback/BackendCore.hpp
         src/common/DispatchQueue.hpp
+        src/common/NetworkSimulator.hpp
         src/loopback/DispatchQueue.hpp
         src/loopback/LoopbackBackend.cpp
         src/loopback/LoopbackSession.cpp
@@ -156,6 +160,95 @@ if(CYTRANSPORT_BUILD_TLS)
 endif()
 
 # ---------------------------------------------------------------------------------------------------
+# CyTransport::Udp, real-time datagrams and reliable streams over UDP, encrypted with Noise IK and
+# ChaCha20-Poly1305 implemented in the library itself: no external dependency, nothing downloaded.
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_BUILD_UDP)
+    find_package(Threads REQUIRED)
+
+    add_library(CyTransportUdp
+        src/common/DispatchQueue.hpp
+        src/common/NetworkSimulator.hpp
+        src/udp/Crypto.cpp
+        src/udp/Crypto.hpp
+        src/udp/Fragments.hpp
+        src/udp/Noise.cpp
+        src/udp/Noise.hpp
+        src/udp/Transport.cpp
+        src/udp/Transport.hpp
+        src/udp/UdpBackend.cpp
+        src/udp/UdpCore.cpp
+        src/udp/UdpCore.hpp
+        src/udp/UdpNet.cpp
+        src/udp/UdpNet.hpp
+        src/udp/UdpSession.cpp
+        src/udp/UdpSession.hpp
+        src/udp/UdpStream.cpp
+        src/udp/UdpStream.hpp
+        src/udp/UdpWire.hpp)
+    add_library(CyTransport::Udp ALIAS CyTransportUdp)
+    target_sources(CyTransportUdp PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS include
+        FILES
+            include/CyTransport/Udp/Export.hpp
+            include/CyTransport/Udp/UdpBackend.hpp)
+    target_link_libraries(CyTransportUdp
+        PUBLIC CyTransport::CyTransport
+        PRIVATE Threads::Threads)
+    if(WIN32)
+        target_link_libraries(CyTransportUdp PRIVATE ws2_32 bcrypt)
+        target_compile_definitions(CyTransportUdp PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    set_target_properties(CyTransportUdp PROPERTIES
+        EXPORT_NAME Udp
+        VERSION "${PROJECT_VERSION}"
+        SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+        CXX_EXTENSIONS OFF
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        POSITION_INDEPENDENT_CODE ON)
+    get_target_property(_cytransport_udp_type CyTransportUdp TYPE)
+    if(_cytransport_udp_type STREQUAL "SHARED_LIBRARY")
+        target_compile_definitions(CyTransportUdp
+            PUBLIC CYTRANSPORT_UDP_SHARED
+            PRIVATE CYTRANSPORT_UDP_BUILDING)
+    endif()
+    cytransport_set_warnings(CyTransportUdp)
+endif()
+
+# ---------------------------------------------------------------------------------------------------
+# CyTransport::Channels, message channels (unreliable, sequenced, reliable ordered and unordered)
+# over any backend. Contract only.
+# ---------------------------------------------------------------------------------------------------
+if(CYTRANSPORT_BUILD_CHANNELS)
+    add_library(CyTransportChannels src/channels/MessageHub.cpp)
+    add_library(CyTransport::Channels ALIAS CyTransportChannels)
+    target_sources(CyTransportChannels PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS include
+        FILES
+            include/CyTransport/Channels/Export.hpp
+            include/CyTransport/Channels/MessageHub.hpp)
+    target_link_libraries(CyTransportChannels PUBLIC CyTransport::CyTransport)
+    set_target_properties(CyTransportChannels PROPERTIES
+        EXPORT_NAME Channels
+        VERSION "${PROJECT_VERSION}"
+        SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+        CXX_EXTENSIONS OFF
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        POSITION_INDEPENDENT_CODE ON)
+    get_target_property(_cytransport_channels_type CyTransportChannels TYPE)
+    if(_cytransport_channels_type STREQUAL "SHARED_LIBRARY")
+        target_compile_definitions(CyTransportChannels
+            PUBLIC CYTRANSPORT_CHANNELS_SHARED
+            PRIVATE CYTRANSPORT_CHANNELS_BUILDING)
+    endif()
+    cytransport_set_warnings(CyTransportChannels)
+endif()
+
+# ---------------------------------------------------------------------------------------------------
 # Tests and examples
 # ---------------------------------------------------------------------------------------------------
 if(CYTRANSPORT_BUILD_TESTS)
@@ -163,12 +256,12 @@ if(CYTRANSPORT_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-if(CYTRANSPORT_BUILD_EXAMPLES AND (CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS))
+if(CYTRANSPORT_BUILD_EXAMPLES AND (CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS OR CYTRANSPORT_BUILD_UDP))
     add_subdirectory(examples)
 endif()
 
 # ---------------------------------------------------------------------------------------------------
-# Install and package: find_package(CyTransport CONFIG REQUIRED [COMPONENTS Loopback])
+# Install and package: find_package(CyTransport CONFIG REQUIRED [COMPONENTS Loopback Udp Channels Tls])
 # ---------------------------------------------------------------------------------------------------
 if(CYTRANSPORT_INSTALL)
     include(CMakePackageConfigHelpers)
@@ -205,7 +298,29 @@ if(CYTRANSPORT_INSTALL)
             NAMESPACE CyTransport::
             DESTINATION "${_cytransport_cmake_dir}")
     endif()
-    if(CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS)
+    if(CYTRANSPORT_BUILD_UDP)
+        install(TARGETS CyTransportUdp
+            EXPORT CyTransportUdpTargets
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            FILE_SET HEADERS DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+        install(EXPORT CyTransportUdpTargets
+            NAMESPACE CyTransport::
+            DESTINATION "${_cytransport_cmake_dir}")
+    endif()
+    if(CYTRANSPORT_BUILD_CHANNELS)
+        install(TARGETS CyTransportChannels
+            EXPORT CyTransportChannelsTargets
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            FILE_SET HEADERS DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+        install(EXPORT CyTransportChannelsTargets
+            NAMESPACE CyTransport::
+            DESTINATION "${_cytransport_cmake_dir}")
+    endif()
+    if(CYTRANSPORT_BUILD_LOOPBACK OR CYTRANSPORT_BUILD_TLS OR CYTRANSPORT_BUILD_UDP OR CYTRANSPORT_BUILD_CHANNELS)
         set(_cytransport_arch_independent "")
     else()
         set(_cytransport_arch_independent ARCH_INDEPENDENT)

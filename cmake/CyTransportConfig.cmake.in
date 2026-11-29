@@ -13,6 +13,23 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/CyTransportLoopbackTargets.cmake")
     set(CyTransport_Loopback_FOUND TRUE)
 endif()
 
+# CyTransport::Udp, the real-time UDP backend. Present when the package was built with
+# CYTRANSPORT_BUILD_UDP=ON (the default); it needs nothing beyond the system's sockets.
+set(CyTransport_Udp_FOUND FALSE)
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/CyTransportUdpTargets.cmake")
+    find_dependency(Threads)
+    include("${CMAKE_CURRENT_LIST_DIR}/CyTransportUdpTargets.cmake")
+    set(CyTransport_Udp_FOUND TRUE)
+endif()
+
+# CyTransport::Channels, message channels over any backend. Present when the package was built
+# with CYTRANSPORT_BUILD_CHANNELS=ON (the default).
+set(CyTransport_Channels_FOUND FALSE)
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/CyTransportChannelsTargets.cmake")
+    include("${CMAKE_CURRENT_LIST_DIR}/CyTransportChannelsTargets.cmake")
+    set(CyTransport_Channels_FOUND TRUE)
+endif()
+
 # CyTransport::Tls, TLS 1.3 over TCP. Present when the package was built with
 # CYTRANSPORT_BUILD_TLS=ON; needs OpenSSL 3 at the consumer's link time.
 set(CyTransport_Tls_FOUND FALSE)

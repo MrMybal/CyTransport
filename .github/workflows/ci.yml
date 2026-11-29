@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC
+            os: ubuntu-24.04
+            cxx: g++
+            generator: Ninja
+          - name: Linux Clang
+            os: ubuntu-24.04
+            cxx: clang++
+            generator: Ninja
+          - name: macOS AppleClang
+            os: macos-14
+            cxx: clang++
+            generator: Unix Makefiles
+          - name: Windows MSVC
+            os: windows-2022
+            cxx: ""
+            generator: Visual Studio 17 2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Configure
+        shell: bash
+        run: |
+          args=(-S . -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Debug
+                -DCYTRANSPORT_WARNINGS_AS_ERRORS=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/install")
+          if [ -n "${{ matrix.cxx }}" ]; then args+=(-DCMAKE_CXX_COMPILER=${{ matrix.cxx }}); fi
+          cmake "${args[@]}"
+
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+
+      - name: Test
+        # The UDP tests measure latencies over real sockets: shared runners are noisy, so a failed
+        # test is retried once before the job fails.
+        run: ctest --test-dir build -C Debug --output-on-failure --repeat until-pass:2
+
+      - name: Install and use the package
+        shell: bash
+        run: |
+          cmake --install build --config Debug
+          cmake -S tests/package -B build/package -G "${{ matrix.generator }}" \
+                -DCMAKE_PREFIX_PATH="$PWD/build/install" -DCMAKE_BUILD_TYPE=Debug \
+                ${{ matrix.cxx && format('-DCMAKE_CXX_COMPILER={0}', matrix.cxx) || '' }}
+          cmake --build build/package --config Debug
+          if [ -x build/package/CyTransportPackageTest ]; then build/package/CyTransportPackageTest;
+          else build/package/Debug/CyTransportPackageTest.exe; fi

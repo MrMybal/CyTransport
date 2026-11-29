@@ -34,16 +34,88 @@ the backend in your application. The header-only contract uses the standard libr
 | --- | --- | --- |
 | `CyTransport::CyTransport` | Header-only interfaces and value types | C++20 standard library |
 | `CyTransport::Loopback` | In-memory transport for local wiring and protocol tests | Contract, threads |
+| `CyTransport::Udp` | Real-time UDP transport: datagrams without head-of-line blocking, reliable streams, built-in encryption, NAT traversal and relay | Contract, threads, system sockets |
+| `CyTransport::Channels` | Message channels over any backend: unreliable, sequenced, reliable ordered, reliable unordered | Contract |
 | `CyTransport::Tls` | Optional TLS 1.3 over TCP transport | Contract, OpenSSL 3, threads |
 
 - Multiplex reliable streams with protocol IDs, priorities and flow control.
 - Handle all-or-nothing sends through `BufferFull` and `onWritable`.
 - Share a session between datagram users through per-channel handlers.
-- Select Loopback without sockets, or TLS with certificate fingerprint pinning.
-- Reuse a Syncthing certificate/key pair to keep the same peer identity.
+- Select Loopback without sockets, UDP for real-time traffic, or TLS with certificate pinning.
+- Send UDP datagrams in packets of their own, never delayed by stream retransmissions.
+- Authenticate UDP peers by their X25519 key with the Noise IK handshake, a stateless anti-spoofing
+  cookie and ChaCha20-Poly1305, implemented in portable C++20 without OpenSSL.
+- Measure real link metrics on UDP: smoothed RTT, jitter, loss ratio and bandwidth estimate.
+- Simulate WAN conditions on Loopback and UDP at run time: latency, jitter, loss, duplication,
+  reordering and a bandwidth cap, with a deterministic seed.
+- Send UDP datagrams up to 64 KiB: larger than a packet, they are fragmented and arrive whole.
+- Reach peers behind NATs through a rendezvous server: introductions, hole punching, and an
+  end-to-end encrypted relay when a direct path cannot be opened.
+- Pick a delivery mode per message channel, as game engines do, on any backend.
+- Reuse a Syncthing certificate/key pair to keep the same peer identity over TLS.
 
-TLS datagrams are framed in TCP and share its head-of-line blocking. The TLS backend has no
-NAT traversal or relay. QUIC and Syncthing tunnel backends are separate projects.
+TLS datagrams are framed in TCP and share its head-of-line blocking; use `CyTransport::Udp` for
+real-time payloads. QUIC and Syncthing tunnel backends are separate projects.
+
+## Real-time UDP and network simulation
+
+`CyTransport::Udp` is built by default (`CYTRANSPORT_BUILD_UDP`) and needs nothing but the system's
+sockets: Winsock 2 on Windows, BSD sockets on Linux, macOS and Android, IPv4 and IPv6 dual stack.
+
+```cpp
+#include <CyTransport/Udp/UdpBackend.hpp>
+
+using namespace cytransport;
+
+udp::UdpOptions options;
+options.identity = udp::generateUdpIdentity().value(); // store the 32 bytes to keep the PeerId
+// A 120 ms ping with 5 % loss, applied to what this backend sends (configure both peers):
+options.networkSim = {.enabled = true, .latencyMs = 60, .jitterMs = 5, .packetLossRatio = 0.05};
+std::shared_ptr<udp::UdpBackend> backend = udp::createUdpBackend(options).value();
+backend->listen("[::]:7777");
+backend->connect({.peer = serverId, .address = "203.0.113.7:7777"}, onConnected);
+backend->setNetworkSim({}); // back to the real network, at run time
+```
+
+The same `NetworkSimConfig` drives `CyTransport::Loopback` through `LoopbackOptions::networkSim`
+and `loopback::setLoopbackNetworkSim()`. The [UDP wire specification](docs/UdpWireProtocol.md)
+describes the packets, the handshake, the loss recovery, fragmentation and the rendezvous rules.
+
+Peers behind NATs register with a rendezvous server, an ordinary backend with a public address,
+and connect to each other by PeerId alone:
+
+```cpp
+udp::UdpOptions server;                          // on a public host
+server.identity = serverIdentity;
+server.rendezvousServer = true;                  // introduces and relays, cannot read the traffic
+
+udp::UdpOptions player;                          // on each player's machine
+player.identity = playerIdentity;
+player.rendezvousPeer = serverId;
+player.rendezvousAddress = "203.0.113.7:7777";
+player.relayPolicy = udp::RelayPolicy::Fallback; // direct when hole punching works
+player.maxDatagramSize = 16 * 1024;              // snapshots larger than a packet: fragmented
+auto backend = udp::createUdpBackend(player).value();
+backend->connect({.peer = friendId}, onConnected); // no address: found through the server
+```
+
+`CyTransport::Channels` adds message channels with the four delivery modes of game networking on
+top of any session:
+
+```cpp
+#include <CyTransport/Channels/MessageHub.hpp>
+
+channels::MessageHubOptions hubOptions;
+hubOptions.channels = {{1, channels::Delivery::UnreliableSequenced}, // positions: latest wins
+                       {2, channels::Delivery::ReliableOrdered},     // game events, chat
+                       {3, channels::Delivery::ReliableUnordered}};  // asset chunks
+auto hub = channels::MessageHub::create(backend, hubOptions, onMessage).value();
+hub->send(session, 1, snapshot);
+```
+
+`CyTransportUdpBench` (built with the examples) measures goodput, ping and link metrics between two
+real machines: `CyTransportUdpBench server` on one, `CyTransportUdpBench client <address>
+<peer-id>` on the other, optionally with simulated conditions on top.
 
 ## Manual
 
@@ -58,11 +130,12 @@ API object graph help you find the right explanation; reading needs no server or
 ## Installation
 
 CyTransport is currently distributed as source. Use a C++20 compiler and CMake 3.24 or newer.
-The contract and Loopback need no external library. Install OpenSSL 3 separately to enable TLS;
-CMake configuration does not download dependencies.
+The contract, Loopback and UDP need no external library. Install OpenSSL 3 separately to enable
+TLS; CMake configuration does not download dependencies.
 
-Windows supports both backends. GCC/Clang on Linux cover the contract and Loopback; TLS compilation
-coverage is currently Windows. See the [platform scope](VERSION.md#platform-scope) for Android
+Windows supports every backend. Linux (GCC 13) and an Android 14 device run the contract, Loopback,
+UDP and Channels test suites; TLS is covered on Windows. A CI workflow builds and tests Linux GCC and
+Clang, macOS and Windows. See the platform scope for the details. See the [platform scope](VERSION.md#platform-scope) for Android
 and macOS limits.
 
 ## Source, build and integration
@@ -88,12 +161,16 @@ default. Link only the components your application uses:
 add_subdirectory(external/CyTransport)
 target_link_libraries(myapp PRIVATE CyTransport::CyTransport)
 target_link_libraries(myapp PRIVATE CyTransport::Loopback)
+target_link_libraries(myapp PRIVATE CyTransport::Udp)
+target_link_libraries(myapp PRIVATE CyTransport::Channels)
 # With CYTRANSPORT_BUILD_TLS=ON:
 # target_link_libraries(myapp PRIVATE CyTransport::Tls)
 ```
 
 Include `<CyTransport/CyTransport.hpp>` for the shared interfaces. Backend headers live under
-`CyTransport/Loopback/` and `CyTransport/Tls/`. The manual covers
+`CyTransport/Loopback/`, `CyTransport/Udp/`, `CyTransport/Channels/` and `CyTransport/Tls/`. An
+installed package exposes them as `find_package(CyTransport CONFIG REQUIRED COMPONENTS Loopback Udp
+Channels)`. The manual covers
 [installation and package exports](Documentation/Documentation.html#/en/build),
 [the first exchange tutorial](Documentation/Documentation.html#/en/quickstart/example), and
 [callback ownership](Documentation/Documentation.html#/en/contract/lifetime).
@@ -120,6 +197,7 @@ for their complete notices.
 
 - [English manual](Documentation/Documentation.html#/en/overview) · [French manual](Documentation/Documentation.html#/fr/overview)
 - [Version notes and limitations](VERSION.md)
+- [UDP wire specification](docs/UdpWireProtocol.md)
 - [TLS wire specification](docs/TlsWireProtocol.md)
 - [Source repository](https://github.com/MrMybal/CyTransport)
 - [Issue tracker](https://github.com/MrMybal/CyTransport/issues)

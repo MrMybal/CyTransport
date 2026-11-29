@@ -20,6 +20,55 @@ if(TARGET CyTransportLoopback)
     add_dependencies(CyTransportLoopbackTests CyTransportLoopback_verify_interface_header_sets)
 endif()
 
+# UDP tests: real sockets on 127.0.0.1 and ::1, identities generated at run time.
+if(TARGET CyTransportUdp)
+    # Internals: cryptography (known-answer tests), Noise, replay window, reliability layer. The
+    # sources are compiled in, the library keeps them private.
+    add_executable(CyTransportUdpUnitTests UdpUnitTests.cpp TestMain.cpp TestSupport.hpp
+        ../src/udp/Crypto.cpp ../src/udp/Noise.cpp ../src/udp/Transport.cpp)
+    target_link_libraries(CyTransportUdpUnitTests PRIVATE CyTransport::CyTransport)
+    if(WIN32)
+        target_link_libraries(CyTransportUdpUnitTests PRIVATE bcrypt)
+        target_compile_definitions(CyTransportUdpUnitTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    cytransport_set_warnings(CyTransportUdpUnitTests)
+    add_test(NAME CyTransport.UdpUnit COMMAND CyTransportUdpUnitTests)
+
+    # The transport contract, end to end over UDP.
+    add_executable(CyTransportUdpTests UdpTests.cpp TestMain.cpp Probes.hpp TestSupport.hpp)
+    target_link_libraries(CyTransportUdpTests PRIVATE CyTransport::Udp)
+    cytransport_set_warnings(CyTransportUdpTests)
+    add_test(NAME CyTransport.Udp COMMAND CyTransportUdpTests)
+    set_tests_properties(CyTransport.Udp PROPERTIES TIMEOUT 240)
+
+    # A reliable stream and real-time datagrams under simulated WAN loss and jitter.
+    add_executable(CyTransportUdpNetworkSimRegression UdpNetworkSimRegression.cpp TestMain.cpp Probes.hpp
+        TestSupport.hpp)
+    target_link_libraries(CyTransportUdpNetworkSimRegression PRIVATE CyTransport::Udp)
+    cytransport_set_warnings(CyTransportUdpNetworkSimRegression)
+    add_test(NAME UdpNetworkSimRegression COMMAND CyTransportUdpNetworkSimRegression)
+    set_tests_properties(UdpNetworkSimRegression PROPERTIES TIMEOUT 240)
+
+    set_target_properties(CyTransportUdp PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+    add_dependencies(CyTransportUdpTests CyTransportUdp_verify_interface_header_sets)
+endif()
+
+# Message channels, on Loopback and, when built, on UDP.
+if(TARGET CyTransportChannels AND TARGET CyTransportLoopback)
+    add_executable(CyTransportChannelsTests ChannelsTests.cpp TestMain.cpp Probes.hpp TestSupport.hpp)
+    target_link_libraries(CyTransportChannelsTests PRIVATE CyTransport::Channels CyTransport::Loopback)
+    if(TARGET CyTransportUdp)
+        target_link_libraries(CyTransportChannelsTests PRIVATE CyTransport::Udp)
+        target_compile_definitions(CyTransportChannelsTests PRIVATE CYT_HAS_UDP)
+    endif()
+    cytransport_set_warnings(CyTransportChannelsTests)
+    add_test(NAME CyTransport.Channels COMMAND CyTransportChannelsTests)
+    set_tests_properties(CyTransport.Channels PROPERTIES TIMEOUT 180)
+
+    set_target_properties(CyTransportChannels PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+    add_dependencies(CyTransportChannelsTests CyTransportChannels_verify_interface_header_sets)
+endif()
+
 # TLS tests: real sockets on 127.0.0.1, certificates generated at run time.
 if(TARGET CyTransportTls)
     add_executable(CyTransportTlsTests TlsTests.cpp TestMain.cpp Probes.hpp TestSupport.hpp)
