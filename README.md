@@ -19,14 +19,24 @@
 <h1 align="center">CyTransport</h1>
 
 
-The C++20 transport contract of the CyLink ecosystem. Build application protocols against
-authenticated peer sessions, multiplexed byte streams and per-channel datagrams, then select
-the backend in your application. The header-only contract uses the standard library alone.
+CyTransport is a general-purpose C++20 networking library for peer-to-peer and client/server
+applications. It combines encrypted UDP transport, reliable multiplexed streams, configurable
+message channels and network simulation behind a shared transport interface.
+
+Choose real-time UDP, optional TLS 1.3 over TCP, or in-memory Loopback for local communication
+and tests. The shared interfaces are header-only and use the standard library alone.
 
 > **IN DEVELOPMENT · 0.1.1**
 >
 > Interfaces may change between minor versions. Read the [changes and known limitations](VERSION.md)
 > before integrating this source version.
+
+## Typical uses
+
+- Real-time applications: exchange live state, commands and media with a delivery mode suited to each.
+- Services and distributed tools: carry messages, events and data chunks over a shared session.
+- Peer-to-peer applications: connect directly, use NAT rendezvous or fall back to an encrypted relay.
+- Protocol development: test in memory and reproduce latency, loss and bandwidth limits.
 
 ## What it provides
 
@@ -48,10 +58,11 @@ the backend in your application. The header-only contract uses the standard libr
 - Measure real link metrics on UDP: smoothed RTT, jitter, loss ratio and bandwidth estimate.
 - Simulate WAN conditions on Loopback and UDP at run time: latency, jitter, loss, duplication,
   reordering and a bandwidth cap, with a deterministic seed.
-- Send UDP datagrams up to 64 KiB: larger than a packet, they are fragmented and arrive whole.
+- Send UDP datagrams up to 65,535 bytes: payloads exceeding one packet are fragmented, then
+  reassembled whole or dropped.
 - Reach peers behind NATs through a rendezvous server: introductions, hole punching, and an
   end-to-end encrypted relay when a direct path cannot be opened.
-- Pick a delivery mode per message channel, as game engines do, on any backend.
+- Pick a delivery mode per message channel on any backend.
 - Reuse a Syncthing certificate/key pair to keep the same peer identity over TLS.
 
 TLS datagrams are framed in TCP and share its head-of-line blocking; use `CyTransport::Udp` for
@@ -89,26 +100,26 @@ udp::UdpOptions server;                          // on a public host
 server.identity = serverIdentity;
 server.rendezvousServer = true;                  // introduces and relays, cannot read the traffic
 
-udp::UdpOptions player;                          // on each player's machine
-player.identity = playerIdentity;
-player.rendezvousPeer = serverId;
-player.rendezvousAddress = "203.0.113.7:7777";
-player.relayPolicy = udp::RelayPolicy::Fallback; // direct when hole punching works
-player.maxDatagramSize = 16 * 1024;              // snapshots larger than a packet: fragmented
-auto backend = udp::createUdpBackend(player).value();
-backend->connect({.peer = friendId}, onConnected); // no address: found through the server
+udp::UdpOptions peerOptions;                          // on each peer's machine
+peerOptions.identity = localIdentity;
+peerOptions.rendezvousPeer = serverId;
+peerOptions.rendezvousAddress = "203.0.113.7:7777";
+peerOptions.relayPolicy = udp::RelayPolicy::Fallback; // direct when hole punching works
+peerOptions.maxDatagramSize = 16 * 1024;              // larger payloads are fragmented
+auto backend = udp::createUdpBackend(peerOptions).value();
+backend->connect({.peer = remotePeerId}, onConnected); // no address: found through the server
 ```
 
-`CyTransport::Channels` adds message channels with the four delivery modes of game networking on
-top of any session:
+`CyTransport::Channels` adds four delivery modes on top of any session: unreliable,
+unreliable sequenced, reliable ordered and reliable unordered.
 
 ```cpp
 #include <CyTransport/Channels/MessageHub.hpp>
 
 channels::MessageHubOptions hubOptions;
-hubOptions.channels = {{1, channels::Delivery::UnreliableSequenced}, // positions: latest wins
-                       {2, channels::Delivery::ReliableOrdered},     // game events, chat
-                       {3, channels::Delivery::ReliableUnordered}};  // asset chunks
+hubOptions.channels = {{1, channels::Delivery::UnreliableSequenced}, // live state: latest wins
+                       {2, channels::Delivery::ReliableOrdered},     // commands, chat, events
+                       {3, channels::Delivery::ReliableUnordered}};  // independent data chunks
 auto hub = channels::MessageHub::create(backend, hubOptions, onMessage).value();
 hub->send(session, 1, snapshot);
 ```
@@ -133,10 +144,9 @@ CyTransport is currently distributed as source. Use a C++20 compiler and CMake 3
 The contract, Loopback and UDP need no external library. Install OpenSSL 3 separately to enable
 TLS; CMake configuration does not download dependencies.
 
-Windows supports every backend. Linux (GCC 13) and an Android 14 device run the contract, Loopback,
-UDP and Channels test suites; TLS is covered on Windows. A CI workflow builds and tests Linux GCC and
-Clang, macOS and Windows. See the platform scope for the details. See the [platform scope](VERSION.md#platform-scope) for Android
-and macOS limits.
+Current platform coverage includes Windows x64, Linux x64 and Android arm64. TLS is covered on
+Windows; macOS remains unverified. See the [platform scope](VERSION.md#platform-scope) for the
+toolchains, backend coverage and Android limits.
 
 ## Source, build and integration
 
