@@ -3,8 +3,8 @@
 [English](VALIDATION.md) · [Français](VALIDATION.fr.md) · [Reproduction](README.fr.md)
 
 Aucun défaut du runtime CyInsightLib ni aucune régression CyTransport n’a été reproduit dans cette
-intégration Windows. L’essai est isolé sur `codex/cyinsight-integration`, à partir de CyTransport
-`a685a9d`. Il ne modifie pas `main` et ne publie pas d’API d’instrumentation installée.
+intégration Windows. L’essai a été validé sur `codex/cyinsight-integration`, à partir de CyTransport
+`a685a9d`. Il reste facultatif et ne publie pas d’API d’instrumentation installée.
 
 ## Révisions et environnement
 

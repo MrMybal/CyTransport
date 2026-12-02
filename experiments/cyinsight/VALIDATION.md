@@ -3,8 +3,8 @@
 [English](VALIDATION.md) · [Français](VALIDATION.fr.md) · [Reproduction](README.md)
 
 No CyInsightLib runtime defect or CyTransport regression was reproduced in this Windows integration.
-The experiment is isolated on `codex/cyinsight-integration`, based on CyTransport `a685a9d`.
-It does not change `main` or publish an installed tracing API.
+The experiment was validated on `codex/cyinsight-integration`, based on CyTransport `a685a9d`.
+It remains opt-in and does not publish an installed tracing API.
 
 ## Revisions and environment
 
