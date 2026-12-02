@@ -1,4 +1,5 @@
 #include "LoopbackSession.hpp"
+#include "../common/Insight.hpp"
 
 #include "BackendCore.hpp"
 
@@ -48,6 +49,7 @@ LinkMetrics LoopbackSession::metrics() const {
 
 Result<std::shared_ptr<IStream>> LoopbackSession::openStream(std::string_view protocolId,
                                                              StreamPriority priority) {
+    CYT_INSIGHT_SCOPE("Loopback/OpenStream");
     if (!isValidProtocolId(protocolId)) {
         return TransportError::InvalidArgument;
     }
@@ -113,6 +115,7 @@ void LoopbackSession::acceptStream(const std::shared_ptr<LoopbackStream> &stream
 // ---------------------------------------------------------------------------------------------------
 
 Status LoopbackSession::sendDatagram(std::uint8_t channelId, std::span<const std::uint8_t> payload) {
+    CYT_INSIGHT_SCOPE("Loopback/DatagramSend");
     if (options_.maxDatagramSize == 0) {
         return TransportError::NotSupported;
     }

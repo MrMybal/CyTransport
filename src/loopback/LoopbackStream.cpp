@@ -1,4 +1,5 @@
 #include "LoopbackStream.hpp"
+#include "../common/Insight.hpp"
 
 #include "LoopbackSession.hpp"
 
@@ -35,6 +36,7 @@ bool LoopbackStream::isOpen() const noexcept {
 // ---------------------------------------------------------------------------------------------------
 
 Status LoopbackStream::send(std::span<const std::uint8_t> data) {
+    CYT_INSIGHT_SCOPE("Loopback/StreamSend");
     bool simulate = false;
     DelayLine::Clock::time_point arrival{};
     {
@@ -235,6 +237,7 @@ void LoopbackStream::postDrain() {
 }
 
 void LoopbackStream::drain() {
+    CYT_INSIGHT_SCOPE("Loopback/StreamDeliver");
     std::shared_ptr<const StreamCallbacks> callbacks;
     bool deliverClosed = false;
     bool wakeWriter = false;

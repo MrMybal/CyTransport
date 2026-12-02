@@ -1,4 +1,5 @@
 #include <CyTransport/Channels/MessageHub.hpp>
+#include "../common/Insight.hpp"
 
 #include <array>
 #include <cstring>
@@ -124,6 +125,7 @@ public:
 
     Status send(const std::shared_ptr<IPeerSession> &session, std::uint8_t channel,
                 std::span<const std::uint8_t> message) override {
+        CYT_INSIGHT_SCOPE("Channels/Send");
         const std::optional<ChannelConfig> &config = configs_[channel];
         if (!session || !config) {
             return TransportError::InvalidArgument;
@@ -227,6 +229,7 @@ private:
 
     void deliver(const std::shared_ptr<IPeerSession> &session, std::uint8_t channel,
                  std::span<const std::uint8_t> message) {
+        CYT_INSIGHT_SCOPE("Channels/Deliver");
         std::shared_ptr<const MessageHandler> handler;
         {
             std::lock_guard lock(mutex_);

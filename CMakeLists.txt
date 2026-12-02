@@ -251,6 +251,20 @@ endif()
 # ---------------------------------------------------------------------------------------------------
 # Tests and examples
 # ---------------------------------------------------------------------------------------------------
+if(DEFINED CYTRANSPORT_INSIGHT_TARGET AND NOT CYTRANSPORT_INSIGHT_TARGET STREQUAL "")
+    # The experimental application supplies one common trace policy and owns its session.
+    # Keep this development-only dependency out of installed packages and the public contract.
+    if(NOT TARGET "${CYTRANSPORT_INSIGHT_TARGET}" OR CYTRANSPORT_INSTALL)
+        message(FATAL_ERROR "CyInsight requires a policy target and CYTRANSPORT_INSTALL=OFF; see experiments/cyinsight.")
+    endif()
+    foreach(_backend CyTransportLoopback CyTransportUdp CyTransportChannels CyTransportTls)
+        if(TARGET ${_backend})
+            target_link_libraries(${_backend} PRIVATE "${CYTRANSPORT_INSIGHT_TARGET}")
+            target_compile_definitions(${_backend} PRIVATE CYTRANSPORT_HAS_CYINSIGHT=1)
+        endif()
+    endforeach()
+endif()
+
 if(CYTRANSPORT_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

@@ -1,4 +1,5 @@
 #include "UdpStream.hpp"
+#include "../common/Insight.hpp"
 
 #include "UdpSession.hpp"
 
@@ -26,6 +27,7 @@ bool UdpStream::isOpen() const noexcept {
 // ---------------------------------------------------------------------------------------------------
 
 Status UdpStream::send(std::span<const std::uint8_t> data) {
+    CYT_INSIGHT_SCOPE("UDP/StreamSend");
     std::lock_guard lock(mutex_);
     if (terminal_) {
         return terminalReason_ == TransportError::Disconnected ? TransportError::Disconnected
@@ -155,6 +157,7 @@ void UdpStream::postDrain() {
 }
 
 void UdpStream::drain() {
+    CYT_INSIGHT_SCOPE("UDP/StreamDeliver");
     std::shared_ptr<const StreamCallbacks> callbacks;
     bool deliverClosed = false;
     bool returnCredit = false;

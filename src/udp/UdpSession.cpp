@@ -1,4 +1,5 @@
 #include "UdpSession.hpp"
+#include "../common/Insight.hpp"
 
 #include "UdpCore.hpp"
 
@@ -81,6 +82,7 @@ void UdpSession::push(StreamCommand command) {
 
 Result<std::shared_ptr<IStream>> UdpSession::openStream(std::string_view protocolId,
                                                         StreamPriority priority) {
+    CYT_INSIGHT_SCOPE("UDP/OpenStream");
     if (!isValidProtocolId(protocolId) ||
         static_cast<std::uint8_t>(priority) > static_cast<std::uint8_t>(StreamPriority::Background)) {
         return TransportError::InvalidArgument;
@@ -275,6 +277,7 @@ void UdpSession::markExposed() {
 // ---------------------------------------------------------------------------------------------------
 
 Status UdpSession::sendDatagram(std::uint8_t channelId, std::span<const std::uint8_t> payload) {
+    CYT_INSIGHT_SCOPE("UDP/DatagramSend");
     const std::size_t limit = parameters_.maxDatagramSize;
     if (limit == 0) {
         return TransportError::NotSupported;

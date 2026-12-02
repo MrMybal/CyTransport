@@ -1,4 +1,5 @@
 #include "UdpCore.hpp"
+#include "../common/Insight.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -323,6 +324,7 @@ std::string UdpCore::listeningAddress() const {
 }
 
 Status UdpCore::connect(const ConnectOptions &options, ConnectCallback callback) {
+    CYT_INSIGHT_SCOPE("UDP/Connect");
     if (!callback || options.peer.isNull() || options.peer == localId_) {
         return TransportError::InvalidArgument;
     }
@@ -803,6 +805,7 @@ void UdpCore::readSocket(SocketEntry &socket, Clock::time_point now) {
 }
 
 void UdpCore::dispatch(const Path &path, std::span<const std::uint8_t> packet, Clock::time_point now) {
+    CYT_INSIGHT_SCOPE("UDP/DispatchPacket");
     if (packet.empty()) {
         return;
     }
@@ -1045,6 +1048,7 @@ void UdpCore::sendClose(Connection &connection, CloseReason reason, Clock::time_
 }
 
 void UdpCore::pump(Connection &connection, Clock::time_point now) {
+    CYT_INSIGHT_SCOPE("UDP/Pump");
     if (connection.state != Connection::State::Established) {
         return;
     }

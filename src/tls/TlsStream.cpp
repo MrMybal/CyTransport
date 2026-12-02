@@ -1,4 +1,5 @@
 #include "TlsStream.hpp"
+#include "../common/Insight.hpp"
 
 #include "TlsSession.hpp"
 
@@ -34,6 +35,7 @@ bool TlsStream::isOpen() const noexcept {
 // ---------------------------------------------------------------------------------------------------
 
 Status TlsStream::send(std::span<const std::uint8_t> data) {
+    CYT_INSIGHT_SCOPE("TLS/StreamSend");
     std::lock_guard lock(mutex_);
     if (terminal_) {
         return terminalReason_ == TransportError::Disconnected ? TransportError::Disconnected
@@ -167,6 +169,7 @@ void TlsStream::postDrain() {
 }
 
 void TlsStream::drain() {
+    CYT_INSIGHT_SCOPE("TLS/StreamDeliver");
     std::shared_ptr<const StreamCallbacks> callbacks;
     bool deliverClosed = false;
     bool returnCredit = false;

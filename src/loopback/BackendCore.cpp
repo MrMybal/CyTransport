@@ -1,4 +1,5 @@
 #include "BackendCore.hpp"
+#include "../common/Insight.hpp"
 
 #include <utility>
 
@@ -118,6 +119,7 @@ void BackendCore::stopListening() {
 }
 
 Status BackendCore::connect(const ConnectOptions &options, ConnectCallback callback) {
+    CYT_INSIGHT_SCOPE("Loopback/Connect");
     if (!callback || options.peer.isNull() || options.peer == localId_) {
         return TransportError::InvalidArgument;
     }
@@ -221,6 +223,7 @@ void BackendCore::sessionClosed(const std::shared_ptr<LoopbackSession> &session,
 // ---------------------------------------------------------------------------------------------------
 
 void BackendCore::shutdown() {
+    CYT_INSIGHT_SCOPE("Loopback/Shutdown");
     if (shutdownStarted_.exchange(true)) {
         return;
     }

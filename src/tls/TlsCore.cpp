@@ -1,4 +1,5 @@
 #include "TlsCore.hpp"
+#include "../common/Insight.hpp"
 
 #include <openssl/bio.h>
 #include <openssl/err.h>
@@ -212,6 +213,7 @@ std::string TlsCore::listeningAddress() const {
 }
 
 Status TlsCore::connect(const ConnectOptions &options, ConnectCallback callback) {
+    CYT_INSIGHT_SCOPE("TLS/Connect");
     if (!callback || options.peer.isNull() || options.peer == localPeerId()) {
         return TransportError::InvalidArgument;
     }
@@ -701,6 +703,7 @@ void TlsCore::continueHandshake(Connection &connection) {
 }
 
 void TlsCore::finishHandshake(Connection &connection) {
+    CYT_INSIGHT_SCOPE("TLS/Handshake");
     const unsigned char *alpn = nullptr;
     unsigned int alpnLength = 0;
     SSL_get0_alpn_selected(connection.ssl, &alpn, &alpnLength);

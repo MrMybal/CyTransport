@@ -6,6 +6,8 @@
 
 #include <CyTransport/Types.hpp>
 
+#include "Insight.hpp"
+
 #include <array>
 #include <condition_variable>
 #include <cstddef>
@@ -61,6 +63,7 @@ public:
     /// Body of the dispatch thread: runs tasks until a stop was requested and the queue is empty.
     /// Tasks posted while draining, including by the tasks themselves, are still run.
     void run() {
+        CYT_INSIGHT_THREAD_NAME("CyTransport/Dispatch");
         for (;;) {
             Task task;
             {
@@ -83,6 +86,7 @@ public:
                 ready->pop_front();
             }
             // Run, then destroy the task and whatever it captured, without holding the lock.
+            CYT_INSIGHT_SCOPE("Dispatch/Callback");
             task();
         }
     }
