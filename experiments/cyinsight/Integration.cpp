@@ -211,7 +211,7 @@ void checkScopes(const std::set<std::string> &scopes) {
 
 template <class Diagnostics>
 void validateScopeDiagnostics(const Diagnostics &diagnostics) {
-    // The local update adds scope/track misuse diagnostics. Keep the published runtime usable too.
+    // CyInsightLib 0.1.1 adds scope/track diagnostics; older source revisions remain usable too.
     if constexpr (requires { diagnostics.scope_errors; }) {
         require(diagnostics.scope_errors == 0, "CyInsight reported scope or track misuse");
     }

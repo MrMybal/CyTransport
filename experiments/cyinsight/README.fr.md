@@ -5,7 +5,7 @@
 Cette application teste une session CyInsightLib pilotée par l’application, commune aux backends
 Loopback, UDP chiffré, Channels et TLS optionnel de CyTransport. Elle suit le
 [guide d’intégration](https://github.com/MrMybal/CyInsightLib/blob/main/docs/Integration.md),
-avec la dépendance GitHub par défaut figée sur `fc67532b4e4d4a848820e537b594ccb003ef3895` comme recommandé.
+avec la dépendance GitHub par défaut figée sur le tag publié `v0.1.1` comme recommandé.
 Les mises à jour locales non publiées peuvent remplacer cette dépendance sans changer la révision GitHub.
 
 La compilation habituelle de CyTransport ne demande aucune dépendance CyInsight. L’instrumentation
@@ -16,10 +16,10 @@ d’instrumentation installée.
 ## Compiler et exécuter
 
 Depuis la racine du dépôt CyTransport, utilisez CMake 3.24+, un compilateur C++20, Git et un accès
-au dépôt privé CyInsightLib. Gardez les identifiants dans le gestionnaire Git existant.
+au dépôt CyInsightLib. Gardez les identifiants dans le gestionnaire Git existant.
 
 ```sh
-cmake -S experiments/cyinsight -B build/insight-on -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=ON
+cmake -S experiments/cyinsight -B build/insight-on -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=ON -DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=
 cmake --build build/insight-on --config RelWithDebInfo
 ctest --test-dir build/insight-on -C RelWithDebInfo --output-on-failure
 ```
@@ -55,14 +55,15 @@ Les chemins propres à la machine peuvent rester dans
 s’utilisent depuis ce dossier avec `cmake --preset <nom>`, `cmake --build --preset <nom>` et
 `ctest --preset <nom>`.
 
-La [validation locale du 4 décembre](VALIDATION-2026-12-04.fr.md) couvre la mise à jour non publiée.
-Pour reproduire l’intégration GitHub initiale, omettez la surcharge ou pointez-la vers la révision
-publiée figée.
+Le [rapport du 4 décembre](VALIDATION-2026-12-04.fr.md) décrit les tests locaux et la publication 0.1.1.
+Pour revenir à GitHub, videz la surcharge en cache avec `-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=`
+comme dans les commandes de compilation principales, ou utilisez un nouveau dossier de compilation.
+Le [rapport initial](VALIDATION.fr.md) conserve la révision plus ancienne utilisée le 2 décembre.
 
 ## Comparer les modes ON et OFF
 
 ```sh
-cmake -S experiments/cyinsight -B build/insight-off -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=ON -DCYTRANSPORT_INSIGHT_TRACE=OFF
+cmake -S experiments/cyinsight -B build/insight-off -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=ON -DCYTRANSPORT_INSIGHT_TRACE=OFF -DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=
 cmake --build build/insight-off --config RelWithDebInfo
 ctest --test-dir build/insight-off -C RelWithDebInfo --output-on-failure
 ```
@@ -117,5 +118,5 @@ La validation Windows x64 est décrite dans [VALIDATION.fr.md](VALIDATION.fr.md)
 [rapport de mise à jour locale](VALIDATION-2026-12-04.fr.md). Cet essai n’a pas
 encore été validé sous Linux, Android, macOS ni avec le lecteur graphique CyInsights. Il ne mesure
 pas le surcoût de l’instrumentation. CyTransport et
-[CyInsightLib](https://github.com/MrMybal/CyInsightLib/blob/fc67532b4e4d4a848820e537b594ccb003ef3895/LICENSE)
+[CyInsightLib](https://github.com/MrMybal/CyInsightLib/blob/v0.1.1/LICENSE)
 sont sous licence MIT ; aucune source ni aucun binaire de dépendance n’est embarqué ici.

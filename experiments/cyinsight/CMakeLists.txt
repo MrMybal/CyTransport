@@ -10,7 +10,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 include(FetchContent)
 FetchContent_Declare(CyInsightLib
     GIT_REPOSITORY https://github.com/MrMybal/CyInsightLib.git
-    GIT_TAG fc67532b4e4d4a848820e537b594ccb003ef3895
+    GIT_TAG v0.1.1
     GIT_SUBMODULES "")
 function(provide_cyinsightlib)
     set(BUILD_SHARED_LIBS ON)

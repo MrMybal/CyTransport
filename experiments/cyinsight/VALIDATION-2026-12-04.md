@@ -3,10 +3,10 @@
 [English](VALIDATION-2026-12-04.md) · [Français](VALIDATION-2026-12-04.fr.md) · [Reproduction](README.md#local-unpublished-updates)
 
 CyTransport was rebuilt against the owner's local CyInsightLib working tree, including its
-unpublished commit `6e7496f16cf5b31169fac6afca0e81165b6affbc`. That working tree was clean during
+then-unpublished commit `6e7496f16cf5b31169fac6afca0e81165b6affbc`. That working tree was clean during
 validation. No CyInsightLib source changes, downloads or pushes were needed.
 
-The starting CyTransport revision was `a5315d1`. The runtime remains version 0.1.0, but this update
+The starting CyTransport revision was `a5315d1`. The local runtime was still version 0.1.0, but this update
 adds dynamic sites, explicit scopes, logical coroutine tracks, scope-misuse diagnostics and extended
 trace records. The existing transport instrumentation remains source-compatible.
 
@@ -39,7 +39,7 @@ CyTransport and integration application warnings were treated as errors.
 | Local runtime, shared backends, tracing OFF, TLS included | 8/8 CTest checks |
 | Local runtime, shared backends, tracing ON, Debug without TLS | 12/12 CTest checks |
 | Local CyInsightLib tests, installed consumer and script VM example | 4/4 CTest checks |
-| Published pinned runtime, integration checks after harness adaptation | 6/6 CTest checks |
+| Original GitHub runtime (`fc67532`), compatibility checks after harness adaptation | 6/6 CTest checks |
 
 The existing live/file, manual collection, live-only, startup-failure, restart and buffer-overflow
 checks pass. Four delivery modes are verified on each backend: 288 messages per TLS-enabled
@@ -59,3 +59,25 @@ and creates no capture. Normal captures are read back strictly, without recovery
 No regression or runtime defect was reproduced in these checks. This is a local Windows validation;
 Linux, Android, macOS and the graphical CyInsights reader were not exercised in this update.
 The original [2 December results](VALIDATION.md) remain available. No GitHub Actions were run.
+
+## Published 0.1.1 follow-up
+
+Later on 4 December, the update was published as
+[CyInsightLib v0.1.1](https://github.com/MrMybal/CyInsightLib/tree/v0.1.1), at commit
+`bc844721f2c1be0d037cc506be4f7d0d921329a4`. Its C++ sources and public headers are identical to the
+local revision tested above; the release changes the CMake package version to 0.1.1 and updates
+documentation and package-consumer version requirements.
+
+The experiment now fetches `v0.1.1` by default, matching the current integration guide. New ON and
+OFF build directories downloaded that tag directly from GitHub with an empty
+`FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB`. Both checkouts resolved to the release commit above.
+The optional local-source presets remain available for future unpublished work.
+
+| GitHub 0.1.1 configuration | Passed checks |
+| --- | --- |
+| Shared backends, tracing ON, TLS included, RelWithDebInfo | 13/13 CTest checks |
+| Shared backends, tracing OFF, TLS included, RelWithDebInfo | 1/1 workload integration check |
+| Runtime tests, 0.1.1 installed-package consumer and script VM example | 4/4 CTest checks |
+
+PE imports again confirm the runtime dependency in ON and its absence from the application and
+all four backend DLLs in OFF. No runtime source fix was needed, and no GitHub Actions were launched.
