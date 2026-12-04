@@ -2,6 +2,29 @@
 
 [English](VERSION.md) · [Français](VERSION.fr.md)
 
+## 0.1.2 — En développement
+
+Cette mise à jour des sources ajoute une instrumentation de débogage optionnelle. Le projet reste
+sous licence MIT ; l’API publique de transport et les protocoles réseau gardent le comportement 0.1.1.
+
+### Instrumentation de débogage
+
+- Ajout d’une application optionnelle utilisant un runtime CyInsightLib partagé entre Loopback,
+  UDP, Channels et TLS optionnel, avec une session possédée par l’application.
+- Dépendance GitHub figée sur CyInsightLib `v0.1.1` ; les surcharges vers les sources locales restent
+  disponibles pour tester les changements non publiés.
+- Ajout de portées de mesure aux opérations des backends, à la livraison des flux/messages et
+  au dispatch des callbacks.
+- Ajout à l’exemple d’intégration des instantanés en direct, de la relecture stricte des captures,
+  des contrôles ON/OFF, de l’échec de démarrage, de la collecte manuelle, du redémarrage de session
+  et des pertes dues aux buffers bornés.
+- Contrôle des diagnostics de mauvais usage des portées lorsqu’ils sont disponibles ; la compilation
+  normale reste indépendante de CyInsightLib. L’intégration est actuellement validée sous Windows x64.
+- Mise à jour du README bilingue, des métadonnées de version et du manuel hors ligne.
+
+Consultez le [guide d’intégration](experiments/cyinsight/README.fr.md) pour compiler l’application de
+débogage et le [périmètre des plateformes](#plateformes) pour les backends existants.
+
 ## 0.1.1 — En développement
 
 Il s'agit d'une version des sources, pas d'une livraison binaire stable publiée. Les interfaces

@@ -12,7 +12,7 @@ endforeach()
 
 project(CyTransport
     VERSION "${_cytransport_version_MAJOR}.${_cytransport_version_MINOR}.${_cytransport_version_PATCH}"
-    DESCRIPTION "Abstract transport contract between the CyLink libraries and their network backends"
+    DESCRIPTION "General-purpose C++20 networking library with streams, datagrams and message channels"
     LANGUAGES CXX)
 
 # CyTransport does not use C++20 modules. Without this, CMake 3.28+ scans every C++20 source and

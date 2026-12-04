@@ -36,7 +36,7 @@ const readerPath = join(toolchain, 'web/reader.html');
 const readerTemplate = (await readFile(readerPath, 'utf8'))
   .replace('<html lang="fr">', '<html lang="en">')
   .replace(/<meta name="description" content="[^"]*">/,
-    '<meta name="description" content="CyTransport 0.1.1: C++20 transport contract, Loopback and TLS over TCP.">')
+    '<meta name="description" content="CyTransport 0.1.2: C++20 networking with Loopback, encrypted UDP, TLS/TCP and message channels.">')
   .replace(/^\s*<link rel="icon"[^>]*>\r?\n/m, '')
   .replace('<title>CyDoc — Documentation</title>', '<title>CyTransport — Documentation</title>')
   .replace('Activez JavaScript pour utiliser le lecteur de documentation CyDoc.',

@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.1.1</strong></a><br><strong>IN DEVELOPMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.1.2</strong></a><br><strong>IN DEVELOPMENT</strong></p>
     </td>
   </tr>
 </table>
@@ -26,7 +26,7 @@ message channels and network simulation behind a shared transport interface.
 Choose real-time UDP, optional TLS 1.3 over TCP, or in-memory Loopback for local communication
 and tests. The shared interfaces are header-only and use the standard library alone.
 
-> **IN DEVELOPMENT · 0.1.1**
+> **IN DEVELOPMENT · 0.1.2**
 >
 > Interfaces may change between minor versions. Read the [changes and known limitations](VERSION.md)
 > before integrating this source version.
@@ -127,6 +127,13 @@ hub->send(session, 1, snapshot);
 `CyTransportUdpBench` (built with the examples) measures goodput, ping and link metrics between two
 real machines: `CyTransportUdpBench server` on one, `CyTransportUdpBench client <address>
 <peer-id>` on the other, optionally with simulated conditions on top.
+
+## Debug instrumentation
+
+The optional [CyInsightLib integration](experiments/cyinsight/README.md) collects application,
+backend, message-channel and callback timings in one application-owned session. It fetches
+CyInsightLib `v0.1.1` from GitHub and supports live snapshots and `.cytrace` captures. A common ON/OFF
+switch controls every instrumented component; the normal CyTransport build needs no CyInsight runtime.
 
 ## Manual
 

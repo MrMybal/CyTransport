@@ -4,7 +4,7 @@ title: Build and integrate
 description: Configure CMake, select components and consume an installed package.
 section: Start here
 order: 10
-revision: 2
+revision: 3
 parent: overview
 previous: overview#start
 next: quickstart#example
@@ -27,6 +27,8 @@ ctest --preset dev
 | Option | Default | Effect |
 | --- | --- | --- |
 | `CYTRANSPORT_BUILD_LOOPBACK` | `ON` | Build `CyTransport::Loopback`. |
+| `CYTRANSPORT_BUILD_UDP` | `ON` | Build `CyTransport::Udp` using system sockets. |
+| `CYTRANSPORT_BUILD_CHANNELS` | `ON` | Build `CyTransport::Channels`. |
 | `CYTRANSPORT_BUILD_TLS` | `OFF` | Build `CyTransport::Tls`. Needs OpenSSL 3; nothing is downloaded. |
 | `CYTRANSPORT_BUILD_TESTS` | `ON` when top-level | Build the unit tests. |
 | `CYTRANSPORT_BUILD_EXAMPLES` | `ON` when top-level | Build the programs of `examples/`. |
@@ -49,6 +51,8 @@ cmake --install build/release --config Release --prefix <prefix>
 find_package(CyTransport 0.1 CONFIG REQUIRED)                   # the contract
 find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Loopback) # the contract and the loopback
 find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Tls)      # the contract and TLS over TCP
+
+find_package(CyTransport 0.1 CONFIG REQUIRED COMPONENTS Udp Channels)
 
 target_link_libraries(cyptchat PUBLIC CyTransport::CyTransport)
 target_link_libraries(cyptchat_tests PRIVATE CyTransport::Loopback)
@@ -86,10 +90,29 @@ also requires OpenSSL to be discoverable when a consumer loads the package.
 ## Examples and scope {#examples}
 
 `CyTransportLoopbackDemo` is built when Loopback and examples are enabled. The TLS examples build
-`CyTransportTlsIdentity`. With a single-configuration generator, executables are in the build's
+`CyTransportTlsIdentity`. UDP examples include `CyTransportUdpGameDemo` and `CyTransportUdpBench`.
+With a single-configuration generator, executables are in the build's
 `bin/`; Visual Studio adds `Debug/` or `Release/` beneath it.
 
-Windows supports both backends. The contract and Loopback also work with GCC/Clang on Linux;
-the TLS backend's current compilation coverage is Windows. Android has compile coverage for
-the contract/Loopback; TLS needs a matching OpenSSL build before linking. macOS is an intended
-target without compilation coverage yet.
+Windows covers all backends. Contract, Loopback, UDP and Channels also have Linux x64 and
+Android arm64 coverage; TLS is currently covered on Windows and needs a matching OpenSSL build
+for other targets. macOS remains unverified. The CyInsight integration has Windows x64 validation.
+
+
+## Collect debug traces {#debug}
+
+The optional application in `experiments/cyinsight` fetches CyInsightLib `v0.1.1` from GitHub.
+Configure it separately from the normal library build:
+
+```sh
+cmake -S experiments/cyinsight -B build/insight-trace -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=ON -DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=
+cmake --build build/insight-trace --config Debug
+ctest --test-dir build/insight-trace -C Debug
+```
+
+The application owns one session shared by its backends. Its checks write `integration.cytrace`
+in the build directory and validate live snapshots and capture contents. Open the capture in
+CyInsights to inspect timings. Use a separate directory with `-DCYTRANSPORT_INSIGHT_TRACE=OFF` to
+compare the same workload without runtime linkage. Normal CyTransport builds do not need CyInsightLib.
+See the [integration README](https://github.com/MrMybal/CyTransport/blob/main/experiments/cyinsight/README.md)
+for TLS, local-source overrides and collection modes.

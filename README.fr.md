@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.1.1</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.1.2</strong></a><br><strong>EN DÉVELOPPEMENT</strong></p>
     </td>
   </tr>
 </table>
@@ -27,7 +27,7 @@ Choisissez UDP pour le temps réel, TLS 1.3 sur TCP en option, ou Loopback en m�
 communications locales et les tests. Les interfaces communes sont header-only et utilisent
 uniquement la bibliothèque standard.
 
-> **EN DÉVELOPPEMENT · 0.1.1**
+> **EN DÉVELOPPEMENT · 0.1.2**
 >
 > Les interfaces peuvent changer entre versions mineures. Consultez les
 > [changements et limites connues](VERSION.fr.md) avant d'intégrer cette version des sources.
@@ -134,6 +134,14 @@ hub->send(session, 1, snapshot);
 de lien entre deux machines réelles : `CyTransportUdpBench server` sur l'une,
 `CyTransportUdpBench client <adresse> <peer-id>` sur l'autre, éventuellement avec des conditions
 simulées par-dessus.
+
+## Instrumentation de débogage
+
+L’[intégration CyInsightLib](experiments/cyinsight/README.fr.md) optionnelle collecte les temps de
+l’application, des backends, des canaux de messages et des callbacks dans une session pilotée par
+l’application. Elle récupère CyInsightLib `v0.1.1` depuis GitHub et fournit instantanés en direct et
+captures `.cytrace`. Un réglage ON/OFF commun pilote tous les composants instrumentés ; la compilation
+normale de CyTransport ne demande aucun runtime CyInsight.
 
 ## Manuel
 

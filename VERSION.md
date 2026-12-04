@@ -2,6 +2,27 @@
 
 [English](VERSION.md) · [Français](VERSION.fr.md)
 
+## 0.1.2 — In development
+
+This source update adds optional debug instrumentation. The project remains MIT licensed and the
+public transport API and wire protocols retain their 0.1.1 behavior.
+
+### Debug instrumentation
+
+- Added an opt-in application using one shared CyInsightLib runtime across Loopback, UDP,
+  Channels and optional TLS, with the session owned by the application.
+- Pinned the GitHub dependency to CyInsightLib `v0.1.1`; local source overrides remain available
+  for testing unpublished changes.
+- Added timing scopes in backend operations, stream/message delivery and callback dispatch.
+- Added live snapshots, strict capture re-reading, ON/OFF checks, startup-failure handling,
+  manual collection, session restart and bounded-buffer loss checks to the integration example.
+- Check the runtime's scope-misuse diagnostics when available; the normal build remains
+  independent of CyInsightLib. The integration currently has Windows x64 validation.
+- Updated the bilingual README, source-version metadata and offline manual.
+
+See the [integration guide](experiments/cyinsight/README.md) to build the debug application and
+the [platform scope](#platform-scope) for the existing backend coverage.
+
 ## 0.1.1 — In development
 
 This is a source version, not a published stable binary release. Interfaces may change between
