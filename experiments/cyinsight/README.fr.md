@@ -1,12 +1,12 @@
 # Essai d’intégration de CyInsightLib
 
-[English](README.md) · [Français](README.fr.md) · [Résultats de validation](VALIDATION.fr.md)
+[English](README.md) · [Français](README.fr.md) · [Validation initiale](VALIDATION.fr.md) · [Mise à jour locale](VALIDATION-2026-12-04.fr.md)
 
 Cette application teste une session CyInsightLib pilotée par l’application, commune aux backends
 Loopback, UDP chiffré, Channels et TLS optionnel de CyTransport. Elle suit le
 [guide d’intégration](https://github.com/MrMybal/CyInsightLib/blob/main/docs/Integration.md),
-avec la révision du runtime `fc67532b4e4d4a848820e537b594ccb003ef3895` figée comme recommandé.
-La révision plus récente du guide modifie la documentation, pas le runtime C++ ni son CMake.
+avec la dépendance GitHub par défaut figée sur `fc67532b4e4d4a848820e537b594ccb003ef3895` comme recommandé.
+Les mises à jour locales non publiées peuvent remplacer cette dépendance sans changer la révision GitHub.
 
 La compilation habituelle de CyTransport ne demande aucune dépendance CyInsight. L’instrumentation
 reste privée à l’implémentation : aucune API ni aucun en-tête public ne change. L’essai désactive
@@ -34,9 +34,30 @@ Ajoutez `-DCYTRANSPORT_BUILD_TLS=ON` pour inclure TLS ; fournissez OpenSSL 3 ave
 habituels `OPENSSL_ROOT_DIR` ou de toolchain. Alignez architecture, compilateur et runtime C/C++
 entre l’application, les backends, CyInsightLib et OpenSSL.
 
-Pour réutiliser une copie locale sans nouveau téléchargement, ajoutez
-`-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=/chemin/absolu/vers/CyInsightLib`, positionnée sur la révision
-figée. Le chemin FetchContent par défaut a également été testé avec GitHub.
+## Mises à jour locales non publiées
+
+Pointez CMake directement vers la copie de travail pour tester CyInsightLib avant sa publication :
+
+```sh
+cmake -S experiments/cyinsight -B build/insight-local-on -DBUILD_SHARED_LIBS=ON -DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=/absolute/path/to/CyInsightLib
+cmake --build build/insight-local-on --config RelWithDebInfo
+ctest --test-dir build/insight-local-on -C RelWithDebInfo --output-on-failure
+```
+
+Remplacez le chemin d’exemple par la copie locale. Ses fichiers actuels, y compris les changements
+non committés, sont utilisés directement ; `GIT_TAG` ne choisit pas leur révision. Aucun téléchargement
+de dépendance ni push n’est nécessaire. Utilisez la même surcharge en ON, OFF et Debug, puis
+recompilez ensemble l’application et tous les modules instrumentés dans des dossiers distincts.
+
+Les chemins propres à la machine peuvent rester dans
+`experiments/cyinsight/CMakeUserPresets.json`, ignoré par Git. Lorsqu’ils sont présents, les presets
+`insight-local-on`, `insight-local-off` et `insight-local-debug` préparés pour cette validation
+s’utilisent depuis ce dossier avec `cmake --preset <nom>`, `cmake --build --preset <nom>` et
+`ctest --preset <nom>`.
+
+La [validation locale du 4 décembre](VALIDATION-2026-12-04.fr.md) couvre la mise à jour non publiée.
+Pour reproduire l’intégration GitHub initiale, omettez la surcharge ou pointez-la vers la révision
+publiée figée.
 
 ## Comparer les modes ON et OFF
 
@@ -92,7 +113,8 @@ conserver toutes les mesures ; le test de saturation vérifie volontairement le 
 Un collecteur manuel dans une application durable doit appeler `Pump()` régulièrement, hors du
 travail mesuré. Ce petit essai peut collecter après sa charge car ses buffers la contiennent.
 
-La validation Windows x64 est décrite dans [VALIDATION.fr.md](VALIDATION.fr.md). Cet essai n’a pas
+La validation Windows x64 est décrite dans [VALIDATION.fr.md](VALIDATION.fr.md) et le
+[rapport de mise à jour locale](VALIDATION-2026-12-04.fr.md). Cet essai n’a pas
 encore été validé sous Linux, Android, macOS ni avec le lecteur graphique CyInsights. Il ne mesure
 pas le surcoût de l’instrumentation. CyTransport et
 [CyInsightLib](https://github.com/MrMybal/CyInsightLib/blob/fc67532b4e4d4a848820e537b594ccb003ef3895/LICENSE)

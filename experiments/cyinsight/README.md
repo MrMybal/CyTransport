@@ -1,12 +1,12 @@
 # CyInsightLib integration experiment
 
-[English](README.md) · [Français](README.fr.md) · [Validation results](VALIDATION.md)
+[English](README.md) · [Français](README.fr.md) · [Initial validation](VALIDATION.md) · [Local update](VALIDATION-2026-12-04.md)
 
 This application tests one application-owned CyInsightLib session across CyTransport's Loopback,
 encrypted UDP, Channels and optional TLS backends. It follows the
 [integration guide](https://github.com/MrMybal/CyInsightLib/blob/main/docs/Integration.en.md),
-pinning runtime revision `fc67532b4e4d4a848820e537b594ccb003ef3895` as recommended there.
-The newer guide revision changes documentation, not the C++ runtime or CMake implementation.
+pinning the default GitHub dependency to `fc67532b4e4d4a848820e537b594ccb003ef3895` as recommended there.
+Unpublished local updates can override that dependency without changing the GitHub pin.
 
 The ordinary CyTransport build needs no CyInsight dependency. Instrumentation is private to the
 implementation: no public API or header is changed. This experiment disables package installation;
@@ -32,9 +32,28 @@ Add `-DCYTRANSPORT_BUILD_TLS=ON` to include TLS; provide a compatible OpenSSL 3 
 the usual `OPENSSL_ROOT_DIR` or toolchain settings. Match architecture, compiler and C/C++ runtime
 between the application, backends, CyInsightLib and OpenSSL.
 
-To reuse a local checkout without another download, add
-`-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=/absolute/path/to/CyInsightLib`, checked out at the pinned
-revision. The default FetchContent route was also exercised against GitHub.
+## Local unpublished updates
+
+Point CMake directly at the working tree to test changes before publishing CyInsightLib:
+
+```sh
+cmake -S experiments/cyinsight -B build/insight-local-on -DBUILD_SHARED_LIBS=ON -DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=/absolute/path/to/CyInsightLib
+cmake --build build/insight-local-on --config RelWithDebInfo
+ctest --test-dir build/insight-local-on -C RelWithDebInfo --output-on-failure
+```
+
+Replace the example path with the local checkout. Its current files, including uncommitted changes,
+are used directly; the `GIT_TAG` does not select their revision. No dependency download or push is
+needed. Use the same source override for ON, OFF and Debug, and rebuild the application and all
+instrumented modules together in separate build directories.
+
+Machine-specific paths may be kept in the ignored `experiments/cyinsight/CMakeUserPresets.json`.
+When present, the `insight-local-on`, `insight-local-off` and `insight-local-debug` presets configured
+for this validation can be run from that directory with `cmake --preset <name>`,
+`cmake --build --preset <name>` and `ctest --preset <name>`.
+
+The [4 December local validation](VALIDATION-2026-12-04.md) covers the unpublished update. To reproduce
+the original GitHub integration, omit the override or point it at the published pinned revision.
 
 ## Compare instrumentation ON and OFF
 
@@ -86,7 +105,8 @@ the overflow test deliberately checks the loss path. A manual collector in a lon
 must call `Pump()` regularly, outside measured work. This small experiment can pump after its workload
 because its buffers are sized to retain it.
 
-Windows x64 validation is documented in [VALIDATION.md](VALIDATION.md). This experiment has not yet
+Windows x64 validation is documented in [VALIDATION.md](VALIDATION.md) and the
+[local update report](VALIDATION-2026-12-04.md). This experiment has not yet
 been validated on Linux, Android, macOS or with the CyInsights graphical reader. It does not measure
 profiling overhead. CyTransport and [CyInsightLib](https://github.com/MrMybal/CyInsightLib/blob/fc67532b4e4d4a848820e537b594ccb003ef3895/LICENSE)
 are MIT licensed; dependency sources and binaries are not vendored here.

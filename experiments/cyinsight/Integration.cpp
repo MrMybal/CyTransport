@@ -209,7 +209,16 @@ void checkScopes(const std::set<std::string> &scopes) {
 #    endif
 }
 
+template <class Diagnostics>
+void validateScopeDiagnostics(const Diagnostics &diagnostics) {
+    // The local update adds scope/track misuse diagnostics. Keep the published runtime usable too.
+    if constexpr (requires { diagnostics.scope_errors; }) {
+        require(diagnostics.scope_errors == 0, "CyInsight reported scope or track misuse");
+    }
+}
+
 void validateLive(const cyi::Snapshot &snapshot, unsigned frames) {
+    validateScopeDiagnostics(snapshot);
     require(snapshot.error.empty(), "Collector: " + snapshot.error);
     require(snapshot.events > 0 && snapshot.dropped == 0 && snapshot.oversized == 0 &&
                 snapshot.live_dropped == 0 && snapshot.history_misses == 0 && snapshot.pending_metrics == 0,
@@ -236,6 +245,7 @@ void validateFile(const std::string &path, unsigned frames) {
     std::string error;
     const bool read = cyi::ReadTrace(path, capture, summary, error, false);
     require(read, "ReadTrace: " + error);
+    validateScopeDiagnostics(summary);
     require(summary.complete && summary.warning.empty() && summary.dropped == 0 && summary.oversized == 0,
             "Incomplete trace file");
     require(capture.valid && capture.logged && capture.callbackWithFrame && capture.threads.size() >= 3,
@@ -266,6 +276,7 @@ void validateOverflow(const std::string &path) {
     cyi::TraceSummary summary;
     const bool read = cyi::ReadTrace(path, capture, summary, error, false);
     require(read, "Overflow ReadTrace: " + error);
+    validateScopeDiagnostics(summary);
     require(summary.complete && summary.dropped > 0 && summary.dropped == snapshot.dropped &&
                 summary.events == capture.events && snapshot.error.empty(),
             "Saturation was not reported consistently in the snapshot and file");
